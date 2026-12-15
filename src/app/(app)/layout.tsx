@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { requireOwner } from "@/lib/auth";
 import { Sidebar } from "@/components/sidebar";
 import type { Account } from "@/lib/types";
+import { isDemo } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="shell">
       <Suspense><Sidebar accounts={(data ?? []) as Account[]} email={user.email ?? ""} /></Suspense>
-      <main className="main">{children}</main>
+      <main className="main">
+        {isDemo() && <p className="demo-bar">Demo mode on this Mac: your 5 reels, hooks and captions are real; every analytics number, comment and past post is <b>sample data</b>.</p>}
+        {children}
+      </main>
     </div>
   );
 }
