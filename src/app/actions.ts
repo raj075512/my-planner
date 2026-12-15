@@ -1,0 +1,166 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/lib/auth";
+import { admin } from "@/lib/supabase/server";
+import { syncAccount } from "@/lib/instagram";
+import { POST_TYPES, STAGES, type PostType, type Stage } from "@/lib/types";
+
+const done = () => revalidatePath("/", "layout");
+
+export async function setStage(id: string, stage: Stage) {
+  if (!STAGES.includes(stage)) throw new Error("bad stage");
+  const { supabase } = await requireOwner();
+  const patch: Record<string, unknown> = { stage };
+  if (stage !== "scheduled" && stage !== "live") patch.scheduled_for = null;
+  if (stage === "live") patch.posted_at = new Date().toISOString();
+  if (stage !== "live") patch.posted_at = null;
+  await supabase.from("content_items").update(patch).eq("id", id);
+  done();
+}
+
+/** "I scheduled it in Instagram for this slot" — locks the time. */
+export async function markScheduled(id: string, whenIso: string | null) {
+  const { supabase } = await requireOwner();
+  await supabase.from("content_items").update({ stage: "scheduled", scheduled_for: whenIso }).eq("id", id);
+  done();
+}
+
+export async function setSong(id: string, on: boolean) {
+  const { supabase } = await requireOwner();
+  await supabase.from("content_items").update({ song_added: on }).eq("id", id);
+  done();
+}
+
+export async function chooseOption(id: string, kind: "hook" | "caption", idx: number) {
+  if (idx < 1 || idx > 5) throw new Error("bad option");
+  const { supabase } = await requireOwner();
+  await supabase.from("content_items").update(kind === "hook" ? { selected_hook: idx } : { selected_caption: idx }).eq("id", id);
+  done();
+}
+
+export async function saveOptions(id: string, kind: "hook" | "caption", bodies: string[]) {
+  const { supabase } = await requireOwner();
+  const rows = bodies.slice(0, 5).map((b, i) => ({ content_id: id, kind, idx: i + 1, body: b.trim() })).filter((r) => r.body);
+  await supabase.from("content_options").delete().eq("content_id", id).eq("kind", kind).gt("idx", rows.length);
+  if (rows.length) await supabase.from("content_options").upsert(rows, { onConflict: "content_id,kind,idx" });
+  done();
+}
+
+export async function setHookMedia(optionId: string, path: string | null) {
+  const { supabase } = await requireOwner();
+  await supabase.from("content_options").update({ media_path: path }).eq("id", optionId);
+  done();
+}
+
+export async function updateItem(id: string, patch: { title?: string; notes?: string; media_paths?: string[]; cover_path?: string | null }) {
+  const { supabase } = await requireOwner();
+  await supabase.from("content_items").update(patch).eq("id", id);
+  done();
+}
+
+export async function createItem(input: { account_id: string; post_type: PostType; title: string; stage: Stage; media_paths: string[]; hooks: string[]; captions: string[] }) {
+  if (!POST_TYPES.includes(input.post_type) || !STAGES.includes(input.stage)) throw new Error("bad input");
+  const { supabase } = await requireOwner();
+  const { data: last } = await supabase.from("content_items").select("queue_position").eq("account_id", input.account_id)
+    .eq("post_type", input.post_type).order("queue_position", { ascending: false }).limit(1).maybeSingle();
+  const hooks = input.hooks.map((s) => s.trim()).filter(Boolean).slice(0, 5);
+  const caps = input.captions.map((s) => s.trim()).filter(Boolean).slice(0, 5);
+  const { data, error } = await supabase.from("content_items").insert({
+    account_id: input.account_id, post_type: input.post_type, title: input.title.trim() || "Untitled", stage: input.stage,
+    media_paths: input.media_paths, queue_position: (last?.queue_position ?? 0) + 1,
+    selected_hook: hooks.length ? 1 : null, selected_caption: caps.length ? 1 : null,
+  }).select("id").single();
+  if (error || !data) throw new Error(error?.message ?? "could not save");
+  const opts = [
+    ...hooks.map((body, i) => ({ content_id: data.id, kind: "hook", idx: i + 1, body })),
+    ...caps.map((body, i) => ({ content_id: data.id, kind: "caption", idx: i + 1, body })),
+  ];
+  if (opts.length) await supabase.from("content_options").insert(opts);
+  done();
+  return data.id as string;
+}
+
+export async function deleteItem(id: string) {
+  const { supabase } = await requireOwner();
+  const { data } = await supabase.from("content_items").select("media_paths, cover_path").eq("id", id).single();
+  const { data: opts } = await supabase.from("content_options").select("media_path").eq("content_id", id);
+  const files = [...(data?.media_paths ?? []), data?.cover_path, ...(opts ?? []).map((o) => o.media_path)].filter(Boolean) as string[];
+  if (files.length) await supabase.storage.from("content").remove(files);
+  await supabase.from("content_items").delete().eq("id", id);
+  done();
+  redirect("/library");
+}
+
+/** Swap queue position with the neighbour (same account and type). */
+export async function moveItem(id: string, dir: -1 | 1) {
+  const { supabase } = await requireOwner();
+  const { data: it } = await supabase.from("content_items").select("*").eq("id", id).single();
+  if (!it) return;
+  const { data: list } = await supabase.from("content_items").select("id, queue_position").eq("account_id", it.account_id)
+    .eq("post_type", it.post_type).neq("stage", "live").order("queue_position");
+  const arr = list ?? [];
+  const i = arr.findIndex((x) => x.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= arr.length) return;
+  const reordered = [...arr];
+  [reordered[i], reordered[j]] = [reordered[j]!, reordered[i]!];
+  await Promise.all(reordered.map((x, k) => supabase.from("content_items").update({ queue_position: k + 1 }).eq("id", x.id)));
+  done();
+}
+
+export async function saveAccount(form: FormData) {
+  const { supabase } = await requireOwner();
+  const id = String(form.get("id") ?? "");
+  const row = {
+    username: String(form.get("username") ?? "").replace(/^@/, "").trim(),
+    display_name: String(form.get("display_name") ?? "").trim() || null,
+    ig_user_id: String(form.get("ig_user_id") ?? "").trim() || null,
+    language: String(form.get("language") ?? "en").trim().toLowerCase() || "en",
+    timezone: String(form.get("timezone") ?? "Asia/Kolkata").trim() || "Asia/Kolkata",
+    active: form.get("active") !== null,
+  };
+  if (!row.username) throw new Error("username required");
+  let accountId = id;
+  if (id) await supabase.from("accounts").update(row).eq("id", id);
+  else {
+    const { data } = await supabase.from("accounts").insert(row).select("id").single();
+    accountId = data!.id;
+    await supabase.from("schedule_slots").insert([
+      ["reel", "07:00"], ["reel", "15:00"], ["reel", "23:00"], ["carousel", "11:00"], ["carousel", "19:00"], ["slideshow", "13:00"], ["slideshow", "21:00"],
+    ].map(([post_type, time_of_day]) => ({ account_id: accountId, post_type, time_of_day })));
+  }
+  const token = String(form.get("token") ?? "").trim();
+  if (token) {
+    // Written with the service role into a table the browser can never read.
+    await admin().from("account_secrets").upsert({ account_id: accountId, access_token: token, updated_at: new Date().toISOString() });
+  }
+  done();
+}
+
+export async function saveSlots(accountId: string, type: PostType, times: string[]) {
+  const { supabase } = await requireOwner();
+  const clean = [...new Set(times.map((t) => t.slice(0, 5)).filter((t) => /^\d\d:\d\d$/.test(t)))].sort();
+  await supabase.from("schedule_slots").delete().eq("account_id", accountId).eq("post_type", type);
+  if (clean.length) await supabase.from("schedule_slots").insert(clean.map((t) => ({ account_id: accountId, post_type: type, time_of_day: t })));
+  done();
+}
+
+export async function syncNow(accountId: string) {
+  await requireOwner();
+  const r = await syncAccount(admin(), accountId);
+  done();
+  return r;
+}
+
+export async function setReplied(commentId: string, replied: boolean) {
+  const { supabase } = await requireOwner();
+  await supabase.from("ig_comments").update({ replied }).eq("id", commentId);
+  done();
+}
+
+export async function signOut() {
+  const { supabase } = await requireOwner();
+  await supabase.auth.signOut();
+  redirect("/login");
+}

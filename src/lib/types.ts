@@ -1,0 +1,23 @@
+export type PostType = "reel" | "carousel" | "slideshow";
+export const POST_TYPES: PostType[] = ["reel", "carousel", "slideshow"];
+export const TYPE_LABEL: Record<PostType, string> = { reel: "Reels", carousel: "Carousels", slideshow: "Slideshows" };
+export const TYPE_ONE: Record<PostType, string> = { reel: "Reel", carousel: "Carousel", slideshow: "Slideshow" };
+
+export type Stage = "idea" | "script" | "production" | "ready" | "scheduled" | "live";
+export const STAGES: Stage[] = ["idea", "script", "production", "ready", "scheduled", "live"];
+
+export type Account = {
+  id: string; username: string; display_name: string | null; ig_user_id: string | null;
+  language: string; timezone: string; active: boolean;
+  last_synced_at: string | null; last_sync_error: string | null;
+};
+export type Slot = { id: string; account_id: string; post_type: PostType; time_of_day: string };
+export type Item = {
+  id: string; account_id: string; post_type: PostType; title: string; stage: Stage;
+  queue_position: number; media_paths: string[]; cover_path: string | null;
+  selected_hook: number | null; selected_caption: number | null; song_added: boolean;
+  scheduled_for: string | null; posted_at: string | null; permalink: string | null;
+  ig_media_id: string | null; notes: string | null; created_at: string;
+};
+export type Option = { id: string; content_id: string; kind: "hook" | "caption"; idx: number; body: string; media_path: string | null };
+export type IgMedia = { id: string; account_id: string; post_type: PostType | null; caption: string | null; permalink: string | null; thumbnail_url: string | null; posted_at: string; content_id: string | null };
