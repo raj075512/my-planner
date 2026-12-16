@@ -1,9 +1,22 @@
 import { sendLink } from "./actions";
+import { missingEnv } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Sign in" };
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ sent?: string; denied?: string; error?: string }> }) {
   const sp = await searchParams;
+  const missing = missingEnv();
+  if (missing.length) return (
+    <main className="login">
+      <div className="login-card">
+        <h1>Setup needed</h1>
+        <p className="muted">The server is missing {missing.length === 1 ? "this setting" : "these settings"}. Add {missing.length === 1 ? "it" : "them"} in Netlify → Site configuration → Environment variables (scope: all, including Functions), then redeploy.</p>
+        <ul>{missing.map((k) => <li key={k}><code>{k}</code></li>)}</ul>
+      </div>
+    </main>
+  );
   return (
     <main className="login">
       <div className="login-card">
