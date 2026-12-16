@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { envProblems, supabaseAnonKey, supabaseUrl } from "./lib/env";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
@@ -7,8 +8,8 @@ type CookieToSet = { name: string; value: string; options: CookieOptions };
 // (lib/auth.ts) and by row level security in the database, not here.
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key || process.env.DEMO === "1") return response;
+  const url = supabaseUrl(), key = supabaseAnonKey();
+  if (envProblems().length || process.env.DEMO === "1") return response;
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll: () => request.cookies.getAll(),

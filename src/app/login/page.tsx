@@ -12,7 +12,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
     <main className="login">
       <div className="login-card">
         <h1>Setup needed</h1>
-        <p className="muted">The server is missing {missing.length === 1 ? "this setting" : "these settings"}. Add {missing.length === 1 ? "it" : "them"} in Netlify → Site configuration → Environment variables (scope: all, including Functions), then redeploy.</p>
+        <p className="muted">Fix {missing.length === 1 ? "this setting" : "these settings"} in Netlify → Site configuration → Environment variables. Paste only the value (no name, no quotes, no spaces), use scope “All scopes”, then Deploys → Trigger deploy → Clear cache and deploy.</p>
         <ul>{missing.map((k) => <li key={k}><code>{k}</code></li>)}</ul>
       </div>
     </main>
