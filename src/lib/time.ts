@@ -36,3 +36,7 @@ export function ago(iso: string) {
   if (m < 60 * 24) return `${Math.round(m / 60)}h ago`;
   return `${Math.round(m / 1440)}d ago`;
 }
+/** The same moment in IST, for accounts that post on another country's clock ("" when the account is already on IST). */
+export const istAlso = (d: Date, tz: string) => (tz === TZ ? "" : `${fmtTime(d, TZ)} IST`);
+/** Short city label for a timezone: "Europe/London" → "London". */
+export const tzCity = (tz: string) => (tz.split("/").pop() ?? tz).replace(/_/g, " ");

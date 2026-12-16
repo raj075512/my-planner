@@ -13,7 +13,9 @@ export function LineChart({ points, label }: { points: { day: string; value: num
   const top = Math.ceil(max / nice) * nice;
   const x = (i: number) => L + (points.length <= 1 ? 0 : (i * (W - L - R)) / (points.length - 1));
   const y = (v: number) => T + (1 - v / top) * (H - T - B);
-  const path = points.map((p, i) => (p.value == null ? null : `${x(i)},${y(p.value)}`)).filter(Boolean).join(" L");
+  const idx = points.map((p, i) => (p.value == null ? -1 : i)).filter((i) => i >= 0);
+  const first = idx[0] ?? 0, last = idx[idx.length - 1] ?? 0;
+  const path = idx.map((i) => `${x(i)},${y(points[i]!.value!)}`).join(" L");
   const ticks = [0, 0.5, 1].map((f) => f * top);
   const every = Math.max(1, Math.ceil(points.length / 6));
   const h = hover != null ? points[hover] : null;
@@ -29,7 +31,7 @@ export function LineChart({ points, label }: { points: { day: string; value: num
         onPointerLeave={() => setHover(null)}>
         {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="grid" /><text x={L - 8} y={y(t) + 4} className="ax" textAnchor="end">{fmt(t)}</text></g>)}
         {points.map((p, i) => i % every === 0 && <text key={p.day} x={x(i)} y={H - 8} className="ax" textAnchor="middle">{new Date(`${p.day}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })}</text>)}
-        {path && <><path d={`M${path} L${x(points.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} className="area" /><path d={`M${path}`} className="line" /></>}
+        {path && <><path d={`M${path} L${x(last)},${y(0)} L${x(first)},${y(0)} Z`} className="area" /><path d={`M${path}`} className="line" /></>}
         {hover != null && h && <><line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="cross" />{h.value != null && <circle cx={x(hover)} cy={y(h.value)} r={5} className="dot" />}</>}
       </svg>
       {hover != null && h && (

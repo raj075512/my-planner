@@ -3,7 +3,7 @@ import { base, loadOptions, loadPlan, qs, type Search } from "@/lib/data";
 import { planSlots } from "@/lib/schedule";
 import { postedSince, tracker } from "@/lib/posted";
 import { signAll } from "@/lib/media";
-import { addDays, dayKey, fmtDay, fmtTime, fmtWeekday, relDay } from "@/lib/time";
+import { addDays, dayKey, fmtDay, fmtTime, fmtWeekday, istAlso, relDay } from "@/lib/time";
 import { TYPE_LABEL, TYPE_ONE } from "@/lib/types";
 import { Card, Empty, Head, Stat, Thumb, TypeTabs, n } from "@/components/ui";
 import { Steps } from "@/components/client";
@@ -11,6 +11,12 @@ import { IArrow, ICal, ICheck, IChat, IEdit, ILive, IPlus, ISpark, IStack, IExte
 import { NoAccount } from "@/components/no-account";
 
 export const metadata = { title: "Dashboard" };
+
+// "7a", "3p", "11:30p" for the narrow phone tracker.
+const short = (d: Date, tz: string) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.hour}${p.minute === "00" ? "" : `:${p.minute}`}${(p.dayPeriod ?? "").toLowerCase().startsWith("a") ? "a" : "p"}`;
+};
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -82,10 +88,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   {d.cells.map((c) => (
                     <li key={c.time} className={c.state} title={c.post ? `${c.post.title} · ${fmtTime(new Date(c.post.when), tz)}` : c.state === "missed" ? "Nothing posted" : "Later"}>
                       <i>{c.state === "posted" && <ICheck size={11} />}</i>
-                      {c.post?.link ? <a href={c.post.link} target="_blank" rel="noopener noreferrer">{fmtTime(new Date(c.post.when), tz)}</a> : <span>{fmtTime(new Date(`2000-01-01T${c.time}:00Z`), "UTC")}</span>}
+                      {(() => { const d = c.post ? new Date(c.post.when) : new Date(`2000-01-01T${c.time}:00Z`); const z = c.post ? tz : "UTC";
+                        const t = <><span className="tf">{fmtTime(d, z)}</span><span className="ts">{short(d, z)}</span></>;
+                        return c.post?.link ? <a href={c.post.link} target="_blank" rel="noopener noreferrer">{t}</a> : <span>{t}</span>; })()}
                     </li>
                   ))}
-                  {d.extra.map((p, k) => <li key={k} className="posted extra"><i><ICheck size={11} /></i><span>{fmtTime(new Date(p.when), tz)}</span></li>)}
+                  {d.extra.map((p, k) => <li key={k} className="posted extra"><i><ICheck size={11} /></i><span><span className="tf">{fmtTime(new Date(p.when), tz)}</span><span className="ts">{short(new Date(p.when), tz)}</span></span></li>)}
                 </ul>
               </div>
             ))}
@@ -105,7 +113,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <li key={it.id} className={i === 0 ? "next" : ""}>
                     <Link href={`/content/${it.id}${qs(cur, {})}`}><Thumb type={type} url={urls[it.cover_path ?? ""] ?? urls[it.media_paths[0] ?? ""]} /></Link>
                     <div className="up-b">
-                      <small className="when">{relDay(p.day, tz)} · {fmtTime(p.when, tz)}</small>
+                      <small className="when">{relDay(p.day, tz)} · {fmtTime(p.when, tz)}{istAlso(p.when, tz) && ` (${istAlso(p.when, tz)})`}</small>
                       <Link href={`/content/${it.id}${qs(cur, {})}`} className="ttl">{it.title}{i === 0 && <em> · do this next</em>}</Link>
                       <Steps id={it.id} stage={it.stage} song={it.song_added} slotIso={p.when.toISOString()} />
                       {hook && <p className="muted sm clip">{hook.body}</p>}

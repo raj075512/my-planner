@@ -2,7 +2,7 @@ import Link from "next/link";
 import { base, loadOptions, loadPlan, qs, type Search, one } from "@/lib/data";
 import { planSlots } from "@/lib/schedule";
 import { signAll } from "@/lib/media";
-import { fmtTime, relDay } from "@/lib/time";
+import { fmtTime, istAlso, relDay, tzCity } from "@/lib/time";
 import { POST_TYPES, TYPE_ONE, type PostType } from "@/lib/types";
 import { Head, Thumb, TYPE_ICON } from "@/components/ui";
 import { Copy, Move, Steps } from "@/components/client";
@@ -32,7 +32,7 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="page">
-      <Head title="Planner" sub={`Every slot for @${account.username}, in IST. Per day: ${perDay}.`}>
+      <Head title="Planner" sub={`Every slot for @${account.username}, in ${tzCity(tz)} time${tz === "Asia/Kolkata" ? "" : " (IST shown in grey)"}. Per day: ${perDay}.`}>
         <Link className="btn primary" href={`/library${qs(cur, { new: "1" })}`}><IPlus size={17} /> New content</Link>
       </Head>
       <div className="filters">
@@ -62,7 +62,7 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
               const cap = it && opts.find((o) => o.content_id === it.id && o.kind === "caption" && o.idx === (it.selected_caption ?? 1));
               return (
                 <li key={k} className={`slot ${it ? "" : "open"} ${it?.id === firstOpen ? "next" : ""} t-${p.post_type}`}>
-                  <div className="slot-t"><b>{fmtTime(p.when, tz)}</b><span className="type"><Icon size={14} /> {TYPE_ONE[p.post_type]}</span></div>
+                  <div className="slot-t"><b>{fmtTime(p.when, tz)}</b>{istAlso(p.when, tz) && <small className="ist">{istAlso(p.when, tz)}</small>}<span className="type"><Icon size={14} /> {TYPE_ONE[p.post_type]}</span></div>
                   {it ? (
                     <div className="slot-b">
                       <Link href={`/content/${it.id}${qs(cur, { type: it.post_type })}`}><Thumb type={it.post_type} url={urls[it.cover_path ?? ""] ?? urls[it.media_paths[0] ?? ""]} /></Link>

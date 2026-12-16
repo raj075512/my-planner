@@ -6,11 +6,11 @@ import { IChart, IChat, IFolder, IGear, IHome, ICal, IOut } from "./icons";
 import { signOut } from "@/app/actions";
 
 const NAV = [
-  { href: "/dashboard", label: "Dashboard", Icon: IHome },
-  { href: "/planner", label: "Planner", Icon: ICal },
+  { href: "/dashboard", label: "Dashboard", short: "Home", Icon: IHome },
+  { href: "/planner", label: "Planner", short: "Plan", Icon: ICal },
   { href: "/library", label: "Content Library", short: "Library", Icon: IFolder },
-  { href: "/comments", label: "Comments", Icon: IChat },
-  { href: "/analytics", label: "Analytics", Icon: IChart },
+  { href: "/comments", label: "Comments", short: "Replies", Icon: IChat },
+  { href: "/analytics", label: "Analytics", short: "Stats", Icon: IChart },
   { href: "/settings", label: "Settings", Icon: IGear },
 ];
 
@@ -61,8 +61,20 @@ export function Sidebar({ accounts, email }: { accounts: Account[]; email: strin
           <form action={signOut}><button className="side-out" title={email}><IOut size={18} /> Sign out</button></form>
         </div>
       </aside>
+      <header className="mtop">
+        <img src="/icon.png" alt="" width={30} height={30} className="brand-icon" />
+        {langs.length > 1 && (
+          <select aria-label="Language" value={lang} onChange={(e) => go({ lang: e.target.value, account: "" })}>
+            <option value="">All</option>
+            {langs.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+          </select>
+        )}
+        <select aria-label="Account" className="grow" value={current} onChange={(e) => go({ account: e.target.value })}>
+          {shown.map((a) => <option key={a.id} value={a.id}>@{a.username}</option>)}
+        </select>
+      </header>
       <nav className="tabbar" aria-label="Main">
-        {NAV.filter((n) => n.href !== "/comments").map(({ href, label, short, Icon }) => (
+        {NAV.map(({ href, label, short, Icon }) => (
           <Link key={href} href={href + q} className={path.startsWith(href) ? "on" : ""}><Icon size={22} /><span>{short ?? label}</span></Link>
         ))}
       </nav>

@@ -121,6 +121,7 @@ export async function saveAccount(form: FormData) {
     active: form.get("active") !== null,
   };
   if (!row.username) throw new Error("username required");
+  try { new Intl.DateTimeFormat("en", { timeZone: row.timezone }); } catch { throw new Error("unknown timezone"); }
   let accountId = id;
   if (id) await supabase.from("accounts").update(row).eq("id", id);
   else {

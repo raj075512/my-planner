@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { base, qs, type Search, one } from "@/lib/data";
 import { dailyReach, er, heat, postStats, totals } from "@/lib/analytics";
-import { ago } from "@/lib/time";
+import { ago, tzCity } from "@/lib/time";
 import { TYPE_LABEL, type PostType } from "@/lib/types";
 import { Card, Empty, Head, TypeTabs, n } from "@/components/ui";
 import { LineChart } from "@/components/charts";
@@ -99,7 +99,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
         <Card title="Daily reach" sub={`Accounts reached per day · ${scopeName} (all post types)`}>
           {reach.some((r) => r.value != null) ? <LineChart points={reach} label="Accounts reached" /> : <Empty>Daily reach appears after the first sync.</Empty>}
         </Card>
-        <Card title={`Best posting times (${TYPE_LABEL[type]})`} sub="Average reach per post, by weekday and 3-hour block (IST).">
+        <Card title={`Best posting times (${TYPE_LABEL[type]})`} sub={`Average reach per post, by weekday and 3-hour block (${tzCity(tz)} time).`}>
           {ps.length ? (
             <div className="heat-wrap">
               <table className="heat">
