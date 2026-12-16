@@ -1,6 +1,6 @@
 import { base, type Search } from "@/lib/data";
 import { admin } from "@/lib/supabase/server";
-import { ago } from "@/lib/time";
+import { ago, tzCity } from "@/lib/time";
 import type { Account, Slot } from "@/lib/types";
 import { Card, Head } from "@/components/ui";
 import { SlotsEditor } from "@/components/slots-editor";
@@ -9,6 +9,9 @@ import { saveAccount } from "@/app/actions";
 
 export const metadata = { title: "Settings" };
 
+const LANGS: Record<string, string> = { en: "English", es: "Spanish", fr: "French", de: "German", ja: "Japanese", pt: "Portuguese", it: "Italian", hi: "Hindi", ar: "Arabic", ko: "Korean", nl: "Dutch", tr: "Turkish" };
+const ZONES = ["Europe/London", "Europe/Madrid", "Europe/Paris", "Europe/Berlin", "Europe/Rome", "Asia/Tokyo", "America/Sao_Paulo", "America/New_York", "America/Los_Angeles", "Asia/Kolkata", "Asia/Dubai", "Asia/Seoul", "Australia/Sydney"];
+
 function AccountForm({ a, hasToken }: { a?: Account; hasToken?: boolean }) {
   return (
     <form action={saveAccount} className="stack">
@@ -16,9 +19,15 @@ function AccountForm({ a, hasToken }: { a?: Account; hasToken?: boolean }) {
       <div className="grid-3">
         <label className="field"><span>Username</span><input name="username" required defaultValue={a?.username} placeholder="pocketcalorie" autoCapitalize="none" /></label>
         <label className="field"><span>Display name</span><input name="display_name" defaultValue={a?.display_name ?? ""} /></label>
-        <label className="field"><span>Language (ISO code)</span><input name="language" defaultValue={a?.language ?? "en"} maxLength={8} autoCapitalize="none" /></label>
+        <label className="field"><span>Language</span>
+          <select name="language" defaultValue={a?.language ?? "en"}>
+            {Object.entries(LANGS).map(([code, name]) => <option key={code} value={code}>{name} ({code})</option>)}
+          </select></label>
         <label className="field"><span>Instagram user ID</span><input name="ig_user_id" defaultValue={a?.ig_user_id ?? ""} inputMode="numeric" /></label>
-        <label className="field"><span>Timezone</span><input name="timezone" defaultValue={a?.timezone ?? "Asia/Kolkata"} /></label>
+        <label className="field"><span>Timezone (posting times follow it)</span>
+          <select name="timezone" defaultValue={a?.timezone ?? "Asia/Kolkata"}>
+            {[...new Set([...ZONES, a?.timezone ?? "Asia/Kolkata"])].map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
+          </select></label>
         <label className="field"><span>Access token {hasToken ? "(saved)" : ""}</span>
           <input name="token" type="password" autoComplete="off" placeholder={hasToken ? "Leave empty to keep the saved one" : "Paste the account's token"} /></label>
       </div>
@@ -47,13 +56,27 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <SlotsEditor accountId={account.id} slots={(slots ?? []) as Slot[]} />
         </Card>
       )}
-      {accounts.map((a) => (
-        <Card key={a.id} title={`@${a.username}`} sub={`${a.language.toUpperCase()} · ${a.timezone} · ${a.last_synced_at ? `last sync ${ago(a.last_synced_at)}` : "never synced"}`}
-          action={<SyncButton accountId={a.id} />}>
-          {a.last_sync_error && <p className="note warn">Last sync failed: {a.last_sync_error}</p>}
-          <AccountForm a={a} hasToken={withToken.has(a.id)} />
-        </Card>
-      ))}
+      <Card title={`Instagram accounts (${accounts.length})`} sub="Open an account to edit it, add its Instagram user ID and token, or sync it now.">
+        <ul className="acc-list">
+          {accounts.map((a) => (
+            <li key={a.id}>
+              <details>
+                <summary>
+                  <b>@{a.username}</b>
+                  <span className="chip">{a.language.toUpperCase()}</span>
+                  <span className="muted sm grow">{tzCity(a.timezone)} · {a.last_synced_at ? `synced ${ago(a.last_synced_at)}` : "not connected yet"}</span>
+                  <span className={`conn ${withToken.has(a.id) && a.ig_user_id ? "ok" : ""}`} title={withToken.has(a.id) && a.ig_user_id ? "Connected" : "Needs user ID and token"} />
+                </summary>
+                <div className="acc-body">
+                  {a.last_sync_error && <p className="note warn">Last sync failed: {a.last_sync_error}</p>}
+                  <AccountForm a={a} hasToken={withToken.has(a.id)} />
+                  <div className="row"><SyncButton accountId={a.id} /></div>
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </Card>
       <Card title="Add another account" sub="Each account gets its own schedule, content and analytics. Group accounts by language for analytics.">
         <AccountForm />
       </Card>

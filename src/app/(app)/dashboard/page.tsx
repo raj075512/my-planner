@@ -3,7 +3,7 @@ import { base, loadOptions, loadPlan, qs, type Search } from "@/lib/data";
 import { planSlots } from "@/lib/schedule";
 import { postedSince, tracker } from "@/lib/posted";
 import { signAll } from "@/lib/media";
-import { addDays, dayKey, fmtDay, fmtTime, fmtWeekday, relDay } from "@/lib/time";
+import { addDays, dayKey, fmtDay, fmtTime, fmtWeekday, istAlso, relDay } from "@/lib/time";
 import { TYPE_LABEL, TYPE_ONE } from "@/lib/types";
 import { Card, Empty, Head, Stat, Thumb, TypeTabs, n } from "@/components/ui";
 import { Steps } from "@/components/client";
@@ -113,7 +113,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <li key={it.id} className={i === 0 ? "next" : ""}>
                     <Link href={`/content/${it.id}${qs(cur, {})}`}><Thumb type={type} url={urls[it.cover_path ?? ""] ?? urls[it.media_paths[0] ?? ""]} /></Link>
                     <div className="up-b">
-                      <small className="when">{relDay(p.day, tz)} · {fmtTime(p.when, tz)}</small>
+                      <small className="when">{relDay(p.day, tz)} · {fmtTime(p.when, tz)}{istAlso(p.when, tz) && ` (${istAlso(p.when, tz)})`}</small>
                       <Link href={`/content/${it.id}${qs(cur, {})}`} className="ttl">{it.title}{i === 0 && <em> · do this next</em>}</Link>
                       <Steps id={it.id} stage={it.stage} song={it.song_added} slotIso={p.when.toISOString()} />
                       {hook && <p className="muted sm clip">{hook.body}</p>}

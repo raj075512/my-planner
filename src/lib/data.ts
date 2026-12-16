@@ -9,7 +9,7 @@ export const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0
 /** Shared loader: the owner check, the accounts, and which account/type is selected. */
 export async function base(sp: Search) {
   const { supabase, user } = await requireOwner();
-  const { data: accounts } = await supabase.from("accounts").select("*").order("created_at");
+  const { data: accounts } = await supabase.from("accounts").select("*").order("created_at").order("username");
   const accs = (accounts ?? []) as Account[];
   const lang = one(sp.lang);
   const filtered = lang ? accs.filter((a) => a.language === lang) : accs;

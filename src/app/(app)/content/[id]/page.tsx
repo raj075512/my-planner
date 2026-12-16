@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { base, loadOptions, loadPlan, qs, type Search } from "@/lib/data";
 import { planSlots } from "@/lib/schedule";
 import { signAll } from "@/lib/media";
-import { fmtTime, relDay, dayKey } from "@/lib/time";
+import { fmtTime, istAlso, relDay, dayKey, tzCity } from "@/lib/time";
 import type { Item } from "@/lib/types";
 import { TYPE_ONE } from "@/lib/types";
 import { Card, Head } from "@/components/ui";
@@ -46,7 +46,7 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
       </Head>
 
       <div className="content-grid">
-        <Card title="Ready to post" sub={ready ? (slot ? `Goes out ${relDay(dayKey(slot.when, tz), tz)} at ${fmtTime(slot.when, tz)}` : "Not in a slot yet: mark it Ready and it joins the queue.") : "Pick a hook and a caption, and upload the media."} className="ready">
+        <Card title="Ready to post" sub={ready ? (slot ? `Goes out ${relDay(dayKey(slot.when, tz), tz)} at ${fmtTime(slot.when, tz)}${istAlso(slot.when, tz) ? ` ${tzCity(tz)} time (${istAlso(slot.when, tz)})` : ""}` : "Not in a slot yet: mark it Ready and it joins the queue.") : "Pick a hook and a caption, and upload the media."} className="ready">
           <div className={`preview ${isVideo ? "v" : "s"}`}>
             {media.length ? (isVideo
               ? <video src={urls[media[0]!]} controls playsInline preload="metadata" poster={it.cover_path ? urls[it.cover_path] : undefined} />

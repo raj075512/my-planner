@@ -44,18 +44,27 @@ function parseSeed() {
   return rows;
 }
 
+// Same six accounts as the real database (migration "language_accounts").
+const LANG_ACCOUNTS: [string, string, string][] = [
+  ["pocketcalorie.uk", "en", "Europe/London"], ["pocketcalorie.es", "es", "Europe/Madrid"], ["pocketcalorie.fr", "fr", "Europe/Paris"],
+  ["pocketcalorie.de", "de", "Europe/Berlin"], ["pocketcalorie.jp", "ja", "Asia/Tokyo"], ["pocketcalorie.br", "pt", "America/Sao_Paulo"],
+];
+const DEFAULT_SLOTS = [["reel", "07:00:00"], ["reel", "15:00:00"], ["reel", "23:00:00"], ["carousel", "11:00:00"], ["carousel", "19:00:00"], ["slideshow", "13:00:00"], ["slideshow", "21:00:00"]];
+
 function seed(): Store {
   const acc = uuid();
   const now = Date.now();
   const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
   const s: Store = {
     owners: [], account_secrets: [], sync_runs: [],
-    accounts: [{ id: acc, platform: "instagram", ig_user_id: null, username: "pocketcalorie", display_name: "PocketCalorie", language: "en",
-      timezone: "Asia/Kolkata", active: true, last_synced_at: iso(3 * 3600e3), last_sync_error: null, created_at: iso(864e5 * 30) }],
-    schedule_slots: [["reel", "07:00:00"], ["reel", "15:00:00"], ["reel", "23:00:00"], ["carousel", "11:00:00"], ["carousel", "19:00:00"], ["slideshow", "13:00:00"], ["slideshow", "21:00:00"]]
-      .map(([post_type, time_of_day]) => ({ id: uuid(), account_id: acc, post_type, time_of_day })),
+    accounts: LANG_ACCOUNTS.map(([username, language, timezone], i) => ({ id: i ? uuid() : acc, platform: "instagram", ig_user_id: null, username,
+      display_name: `PocketCalorie ${username.split(".")[1]!.toUpperCase()}`, language, timezone, active: true,
+      last_synced_at: i ? null : iso(3 * 3600e3), last_sync_error: null, created_at: iso(864e5 * 30 - i * 1000) })),
+    schedule_slots: [],
     content_items: [], content_options: [], ig_media: [], media_insights: [], account_insights: [], ig_comments: [],
   };
+  for (const a of s.accounts!) for (const [post_type, time_of_day] of DEFAULT_SLOTS)
+    s.schedule_slots!.push({ id: uuid(), account_id: a.id, post_type, time_of_day });
   const item = (o: Row) => ({ id: uuid(), account_id: acc, stage: "idea", queue_position: 0, media_paths: [], cover_path: null, selected_hook: null, selected_caption: null,
     song_added: false, scheduled_for: null, posted_at: null, ig_media_id: null, permalink: null, notes: null, created_at: iso(864e5), ...o });
 

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user } = await requireOwner();
-  const { data } = await supabase.from("accounts").select("*").order("created_at");
+  const { data } = await supabase.from("accounts").select("*").order("created_at").order("username");
   return (
     <div className="shell">
       <Suspense><Sidebar accounts={(data ?? []) as Account[]} email={user.email ?? ""} /></Suspense>
