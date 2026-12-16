@@ -7,7 +7,7 @@ do $$
 declare
   acc uuid;
   item uuid;
-  tail text := E'\n\nfree on the App Store · first 7 scans free · pocketcalorie.com\n\n#caloriecounter #calorietracking #mealtracker #foodtracking #pocketcalorie';
+  tail text := E'\n\nfree on the App Store · pocketcalorie.com\n\n#caloriecounter #calorietracking #mealtracker #foodtracking #pocketcalorie';
   r record;
 begin
   insert into public.accounts (username, display_name, language, timezone)
@@ -28,10 +28,10 @@ begin
             'pov: you log a burger in one photo',
             'the laziest way to count calories',
             'one photo. that''s the whole log.'],
-      array['log dinner without typing a thing 📸' || E'\n\n' || 'one photo of the plate before you eat and PocketCalorie shows the calories, protein, carbs and fat.',
-            'burger night still counts 🍔' || E'\n\n' || 'snap it before the first bite and PocketCalorie estimates calories and macros for you.',
+      array['log dinner without typing a thing 📸' || E'\n\n' || 'know what''s on your plate without turning dinner into homework.',
+            'burger night still counts 🍔' || E'\n\n' || 'enjoy it and still stay on track. no guilt, no guessing.',
             'typing every ingredient into an app is why most people quit tracking.' || E'\n\n' || 'PocketCalorie works from one photo instead.',
-            'photo → calories, protein, carbs, fat.' || E'\n\n' || 'that''s it. that''s the app.',
+            'less time counting, more time eating.' || E'\n\n' || 'that''s the whole idea behind PocketCalorie.',
             'if logging meals feels like homework, try one photo instead.' || E'\n\n' || 'PocketCalorie does the estimate.']),
     (2, 'Food Scale 478', 'reels/textwall-02-food-scale-478.mp4',
       array['no food scale. no scrolling through a long list.',
@@ -40,9 +40,9 @@ begin
             'pov: you skip the scale and still log your lunch',
             'what if you didn''t have to weigh anything?'],
       array['no food scale. no scrolling through a long list of the same dish.' || E'\n\n' || 'snap your meal and PocketCalorie does the estimate for you.',
-            'weighing every meal is a lot. one photo is not.' || E'\n\n' || 'PocketCalorie estimates calories and macros from the picture.',
+            'weighing every meal is a lot. one photo is not.' || E'\n\n' || 'know what you eat without the kitchen scale.',
             'your plate, one photo, an estimate in seconds.' || E'\n\n' || 'no scale needed.',
-            'skip the scale for everyday meals.' || E'\n\n' || 'PocketCalorie gives you calories, protein, carbs and fat from a photo.',
+            'skip the scale for everyday meals.' || E'\n\n' || 'stay on track without measuring every gram.',
             'tracking without the kitchen equipment 📸' || E'\n\n' || 'one photo and PocketCalorie logs it.']),
     (3, 'Dinner Out 497', 'reels/textwall-03-dinner-out-497.mp4',
       array['eating out shouldn''t mean giving up on tracking',
@@ -72,9 +72,9 @@ begin
             'pov: it''s 11pm and your food log is empty',
             'the end-of-day calorie guessing game',
             'stop guessing what you ate at lunch'],
-      array['11pm and you can''t remember what you ate today? next time take a photo before you eat.' || E'\n\n' || 'PocketCalorie turns it into calories and macros in seconds.',
+      array['11pm and you can''t remember what you ate today? next time take a photo before you eat.' || E'\n\n' || 'end the day knowing exactly what you ate, not guessing.',
             'logging from memory at night never works.' || E'\n\n' || 'take a photo before each meal and PocketCalorie does the rest.',
-            'one photo per meal = no guessing at 11pm 🌙' || E'\n\n' || 'PocketCalorie estimates calories and macros.',
+            'one photo per meal = no guessing at 11pm 🌙' || E'\n\n' || 'go to bed knowing your day, not guessing it.',
             'your camera remembers what you ate. let it log it.' || E'\n\n' || 'PocketCalorie works from photos.',
             'end the day with a full log, not a guess.' || E'\n\n' || 'snap meals with PocketCalorie.'])
   ) as t(pos, title, path, hooks, caps)
