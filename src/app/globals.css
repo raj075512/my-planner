@@ -387,3 +387,17 @@ pre, .clip, .ttl { overflow-wrap: anywhere; }
   .tabs a { font-size: 13px; gap: 4px; }
 }
 @media (min-width: 1700px) { .page { max-width: 1640px; } }
+
+/* ── Loading: spinner and skeletons ────────────────── */
+.spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 700ms linear infinite; flex: none; }
+.btn[aria-busy="true"] { opacity: 0.85; cursor: progress; }
+.sk { display: block; background: linear-gradient(90deg, #e8ece9 0%, #f3f6f4 40%, #e8ece9 80%); background-size: 200% 100%; animation: sk 1.3s ease-in-out infinite; max-width: 100%; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.sk-card { display: grid; gap: 10px; align-content: start; }
+.sk-head { display: grid; gap: 10px; }
+.sk-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sk-col { display: grid; gap: 8px; flex: 1; min-width: 0; }
+.sk-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 760px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.side-out[aria-busy="true"] { opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; background: #e8ece9; } .spinner { animation-duration: 1.6s !important; animation-name: spin !important; } }

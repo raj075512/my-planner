@@ -44,7 +44,7 @@ export function NewContent({ accountId, type, back }: { accountId: string; type:
         <fieldset className="stack"><legend>Up to 5 captions</legend>
           {caps.map((c, i) => <textarea key={i} rows={2} value={c} placeholder={`Caption ${i + 1}`} onChange={(e) => setCaps(caps.map((x, k) => (k === i ? e.target.value : x)))} />)}</fieldset>
       </div>
-      <div className="row"><button className="btn primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>{msg && <small className="muted">{msg}</small>}</div>
+      <div className="row"><button className="btn primary" disabled={busy}>{busy && <span className="spinner" aria-hidden />}{busy ? "Saving…" : "Save"}</button>{msg && <small className="muted">{msg}</small>}</div>
     </form>
   );
 }

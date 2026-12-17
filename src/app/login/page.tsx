@@ -1,4 +1,5 @@
 import { signIn } from "./actions";
+import { Submit } from "@/components/submit";
 import { missingEnv } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <span>Password</span>
             <input name="password" type="password" required autoComplete="current-password" enterKeyHint="go" />
           </label>
-          <button className="btn primary" type="submit">Sign in</button>
+          <Submit busy="Signing in…">Sign in</Submit>
         </form>
         {sp.error && <p className="note warn">Wrong email or password.</p>}
         {sp.denied && <p className="note warn">That account isn&apos;t allowed here.</p>}

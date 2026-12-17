@@ -39,7 +39,7 @@ export function SlotsEditor({ accountId, slots }: { accountId: string; slots: Sl
       <button className="btn primary" disabled={pending} onClick={() => start(async () => {
         await Promise.all(POST_TYPES.map((t) => saveSlots(accountId, t, state[t])));
         setSaved(true); setTimeout(() => setSaved(false), 1500);
-      })}>{pending ? "Saving…" : saved ? "Saved" : "Save schedule"}</button>
+      })}>{pending && <span className="spinner" aria-hidden />}{pending ? "Saving…" : saved ? "Saved" : "Save schedule"}</button>
     </div>
   );
 }
