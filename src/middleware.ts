@@ -7,6 +7,13 @@ type CookieToSet = { name: string; value: string; options: CookieOptions };
 // Keeps the Supabase session cookie fresh. Access itself is checked per page
 // (lib/auth.ts) and by row level security in the database, not here.
 export async function middleware(request: NextRequest) {
+  // If Supabase sends the sign-in link to the site root (or any page), pass it on.
+  const { pathname, searchParams } = request.nextUrl;
+  if (pathname !== "/auth/callback" && (searchParams.has("code") || searchParams.has("token_hash"))) {
+    const to = request.nextUrl.clone();
+    to.pathname = "/auth/callback";
+    return NextResponse.redirect(to);
+  }
   let response = NextResponse.next({ request });
   const url = supabaseUrl(), key = supabaseAnonKey();
   if (envProblems().length || process.env.DEMO === "1") return response;
