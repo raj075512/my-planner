@@ -35,7 +35,10 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           </form>
         )}
         {sp.denied && <p className="note warn">That account isn't allowed here.</p>}
-        {sp.error && <p className="note warn">That link didn't work. Ask for a new one.</p>}
+        {sp.error && <p className="note warn">{sp.error === "other_browser"
+          ? "That link was opened in a different browser from the one that asked for it. Open it in this browser, or ask for a new one here."
+          : sp.error === "otp_expired" ? "That link has expired or was already used. Ask for a new one (wait a minute between tries)."
+          : "That link didn't work. Ask for a new one."} <small className="muted">({sp.error})</small></p>}
       </div>
     </main>
   );
