@@ -15,7 +15,7 @@ export function OptionsEditor({ id, kind, options }: { id: string; kind: "hook" 
           <textarea rows={kind === "hook" ? 2 : 5} value={v} maxLength={kind === "hook" ? 200 : 2200}
             onChange={(e) => setVals(vals.map((x, k) => (k === i ? e.target.value : x)))} /></label>
       ))}
-      <button className="btn primary" disabled={pending}>{pending ? "Saving…" : saved ? "Saved" : `Save ${kind}s`}</button>
+      <button className="btn primary" disabled={pending}>{pending && <span className="spinner" aria-hidden />}{pending ? "Saving…" : saved ? "Saved" : `Save ${kind}s`}</button>
     </form>
   );
 }
@@ -48,7 +48,7 @@ export function TitleNotes({ id, title, notes }: { id: string; title: string; no
     <form className="stack" onSubmit={(e) => { e.preventDefault(); start(() => updateItem(id, { title: t, notes: nt })); }}>
       <label className="field"><span>Title</span><input value={t} onChange={(e) => setT(e.target.value)} /></label>
       <label className="field"><span>Notes (song idea, script, links)</span><textarea rows={3} value={nt} onChange={(e) => setN(e.target.value)} /></label>
-      <button className="btn" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+      <button className="btn" disabled={pending}>{pending && <span className="spinner" aria-hidden />}{pending ? "Saving…" : "Save"}</button>
     </form>
   );
 }
@@ -58,7 +58,7 @@ export function DeleteButton({ action, label }: { action: () => Promise<void>; l
   return (
     <button type="button" className="btn ghost sm" disabled={pending}
       onClick={() => { if (confirm(`${label}? Its files are removed too. This can't be undone.`)) start(() => action()); }}>
-      {pending ? "Deleting…" : label}
+      {pending && <span className="spinner" aria-hidden />}{pending ? "Deleting…" : label}
     </button>
   );
 }

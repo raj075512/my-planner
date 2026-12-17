@@ -6,6 +6,7 @@ import { Card, Head } from "@/components/ui";
 import { SlotsEditor } from "@/components/slots-editor";
 import { SyncButton } from "@/components/client";
 import { saveAccount } from "@/app/actions";
+import { Submit } from "@/components/submit";
 
 export const metadata = { title: "Settings" };
 
@@ -32,7 +33,7 @@ function AccountForm({ a, hasToken }: { a?: Account; hasToken?: boolean }) {
           <input name="token" type="password" autoComplete="off" placeholder={hasToken ? "Leave empty to keep the saved one" : "Paste the account's token"} /></label>
       </div>
       <label className="check"><input type="checkbox" name="active" defaultChecked={a?.active ?? true} /> Include in the nightly sync</label>
-      <button className="btn primary">{a ? "Save account" : "Add account"}</button>
+      <Submit busy="Saving…">{a ? "Save account" : "Add account"}</Submit>
       <p className="muted sm">The token is stored server-side in a table the browser can&apos;t read, and is only used for the Instagram sync.</p>
     </form>
   );

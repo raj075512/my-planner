@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Account } from "@/lib/types";
 import { IChart, IChat, IFolder, IGear, IHome, ICal, IOut } from "./icons";
 import { signOut } from "@/app/actions";
+import { Submit } from "./submit";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", short: "Home", Icon: IHome },
@@ -58,7 +59,7 @@ export function Sidebar({ accounts, email }: { accounts: Account[]; email: strin
               {shown.map((a) => <option key={a.id} value={a.id}>@{a.username} · {a.language.toUpperCase()}</option>)}
             </select>
           </label>
-          <form action={signOut}><button className="side-out" title={email}><IOut size={18} /> Sign out</button></form>
+          <form action={signOut}><Submit className="side-out" busy="Signing out…"><IOut size={18} /> Sign out</Submit></form>
         </div>
       </aside>
       <header className="mtop">
