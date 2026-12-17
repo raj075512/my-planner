@@ -1,5 +1,5 @@
 import { base, type Search } from "@/lib/data";
-import { admin } from "@/lib/supabase/server";
+import { tokenEnvName, tokenFor } from "@/lib/instagram";
 import { ago, tzCity } from "@/lib/time";
 import type { Account, Slot } from "@/lib/types";
 import { Card, Head } from "@/components/ui";
@@ -14,6 +14,7 @@ const LANGS: Record<string, string> = { en: "English", es: "Spanish", fr: "Frenc
 const ZONES = ["Europe/London", "Europe/Madrid", "Europe/Paris", "Europe/Berlin", "Europe/Rome", "Asia/Tokyo", "America/Sao_Paulo", "America/New_York", "America/Los_Angeles", "Asia/Kolkata", "Asia/Dubai", "Asia/Seoul", "Australia/Sydney"];
 
 function AccountForm({ a, hasToken }: { a?: Account; hasToken?: boolean }) {
+  const envName = tokenEnvName(a?.username ?? "name.xx");
   return (
     <form action={saveAccount} className="stack">
       {a && <input type="hidden" name="id" value={a.id} />}
@@ -29,12 +30,12 @@ function AccountForm({ a, hasToken }: { a?: Account; hasToken?: boolean }) {
           <select name="timezone" defaultValue={a?.timezone ?? "Asia/Kolkata"}>
             {[...new Set([...ZONES, a?.timezone ?? "Asia/Kolkata"])].map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
           </select></label>
-        <label className="field"><span>Access token {hasToken ? "(saved)" : ""}</span>
-          <input name="token" type="password" autoComplete="off" placeholder={hasToken ? "Leave empty to keep the saved one" : "Paste the account's token"} /></label>
+        <div className="field"><span>Access token</span>
+          <p className={`note ${hasToken ? "" : "warn"}`}>{hasToken ? <>Found <code>{envName}</code> in Netlify</> : <>Missing: add <code>{envName}</code> in Netlify</>}</p></div>
       </div>
       <label className="check"><input type="checkbox" name="active" defaultChecked={a?.active ?? true} /> Include in the nightly sync</label>
       <Submit busy="Saving…">{a ? "Save account" : "Add account"}</Submit>
-      <p className="muted sm">The token is stored server-side in a table the browser can&apos;t read, and is only used for the Instagram sync.</p>
+      <p className="muted sm">Tokens live only in Netlify environment variables (named after the username&apos;s last part, e.g. pocketcalorie.uk → IG_TOKEN_UK). They are never saved in the database or shown in the browser.</p>
     </form>
   );
 }
@@ -43,11 +44,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const { supabase, accounts, account } = await base(sp);
   const { data: slots } = account ? await supabase.from("schedule_slots").select("*").eq("account_id", account.id) : { data: [] };
-  let withToken = new Set<string>();
-  try {
-    const { data } = await admin().from("account_secrets").select("account_id");
-    withToken = new Set((data ?? []).map((d) => d.account_id));
-  } catch { /* service key not set */ }
+  const withToken = new Set(accounts.filter((a) => tokenFor(a.username)).map((a) => a.id));
 
   return (
     <div className="page">
@@ -57,7 +54,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <SlotsEditor accountId={account.id} slots={(slots ?? []) as Slot[]} />
         </Card>
       )}
-      <Card title={`Instagram accounts (${accounts.length})`} sub="Open an account to edit it, add its Instagram user ID and token, or sync it now.">
+      <Card title={`Instagram accounts (${accounts.length})`} sub="Open an account to edit it, add its Instagram user ID, or sync it now.">
         <ul className="acc-list">
           {accounts.map((a) => (
             <li key={a.id}>
@@ -66,7 +63,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                   <b>@{a.username}</b>
                   <span className="chip">{a.language.toUpperCase()}</span>
                   <span className="muted sm grow">{tzCity(a.timezone)} · {a.last_synced_at ? `synced ${ago(a.last_synced_at)}` : "not connected yet"}</span>
-                  <span className={`conn ${withToken.has(a.id) && a.ig_user_id ? "ok" : ""}`} title={withToken.has(a.id) && a.ig_user_id ? "Connected" : "Needs user ID and token"} />
+                  <span className={`conn ${withToken.has(a.id) && a.ig_user_id ? "ok" : ""}`} title={withToken.has(a.id) && a.ig_user_id ? "Connected" : "Needs user ID and its Netlify token"} />
                 </summary>
                 <div className="acc-body">
                   {a.last_sync_error && <p className="note warn">Last sync failed: {a.last_sync_error}</p>}

@@ -28,6 +28,15 @@ const POS = /(love|great|amazing|helpful|thank|awesome|nice|cool|wow|perfect|use
 const NEG = /(scam|fake|bad|worst|hate|doesn'?t work|not working|wrong|useless|terrible|broken)/i;
 const ASK = /(\?|^(how|what|where|when|which|does|do|can|is|are|price|link)\b)/i;
 
+/** Env var that holds an account's token, e.g. pocketcalorie.uk -> IG_TOKEN_UK. Set in Netlify, never in the database. */
+export function tokenEnvName(username: string) {
+  const suffix = (username.split(".").pop() || username).toUpperCase().replace(/[^A-Z0-9]/g, "_");
+  return `IG_TOKEN_${suffix}`;
+}
+export function tokenFor(username: string) {
+  return process.env[tokenEnvName(username)]?.trim() || null;
+}
+
 export function classify(text: string) {
   const sentiment = NEG.test(text) ? "negative" : POS.test(text) ? "positive" : "neutral";
   return { sentiment, needs_reply: ASK.test(text.trim()) || sentiment === "negative" };
@@ -35,8 +44,9 @@ export function classify(text: string) {
 
 /** Pull the last 30 days of posts, their insights and comments, plus daily account reach. */
 export async function syncAccount(sb: SupabaseClient, accountId: string) {
-  const { data: acc } = await sb.from("accounts").select("id, ig_user_id").eq("id", accountId).single();
-  const { data: sec } = await sb.from("account_secrets").select("access_token").eq("account_id", accountId).maybeSingle();
+  const { data: acc } = await sb.from("accounts").select("id, ig_user_id, username").eq("id", accountId).single();
+  const envName = tokenEnvName(acc?.username ?? "");
+  const envToken = acc ? tokenFor(acc.username) : null;
   const run = await sb.from("sync_runs").insert({ account_id: accountId }).select("id").single();
   const finish = async (ok: boolean, detail: string) => {
     await sb.from("sync_runs").update({ finished_at: new Date().toISOString(), ok, detail }).eq("id", run.data?.id);
@@ -44,8 +54,8 @@ export async function syncAccount(sb: SupabaseClient, accountId: string) {
   };
   try {
     if (!acc?.ig_user_id) throw new IgError("No Instagram user ID set for this account");
-    if (!sec?.access_token) throw new IgError("No access token saved for this account");
-    const token = sec.access_token, ig = acc.ig_user_id;
+    if (!envToken) throw new IgError(`No token: set ${envName} in Netlify → Site configuration → Environment variables, then redeploy`);
+    const token = envToken, ig = acc.ig_user_id;
     const today = dayKey(new Date());
 
     // Daily account reach (time series) + today's follower count.
