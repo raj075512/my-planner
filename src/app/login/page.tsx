@@ -1,11 +1,11 @@
-import { sendLink } from "./actions";
+import { signIn } from "./actions";
 import { missingEnv } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Sign in" };
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ sent?: string; denied?: string; error?: string }> }) {
+export default async function Login({ searchParams }: { searchParams: Promise<{ denied?: string; error?: string }> }) {
   const sp = await searchParams;
   const missing = missingEnv();
   if (missing.length) return (
@@ -23,22 +23,19 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <img src="/icon.png" alt="" width={56} height={56} className="brand-icon" />
         <h1>My-Planner</h1>
         <p className="muted">Private planner for PocketCalorie content. Owner access only.</p>
-        {sp.sent ? (
-          <p className="note ok">If that email is allowed, a sign-in link is on its way. Open it on this device.</p>
-        ) : (
-          <form action={sendLink} className="stack">
-            <label className="field">
-              <span>Email</span>
-              <input name="email" type="email" required autoComplete="email" inputMode="email" autoCapitalize="none" enterKeyHint="send" />
-            </label>
-            <button className="btn primary" type="submit">Email me a sign-in link</button>
-          </form>
-        )}
-        {sp.denied && <p className="note warn">That account isn't allowed here.</p>}
-        {sp.error && <p className="note warn">{sp.error === "other_browser"
-          ? "That link was opened in a different browser from the one that asked for it. Open it in this browser, or ask for a new one here."
-          : sp.error === "otp_expired" ? "That link has expired or was already used. Ask for a new one (wait a minute between tries)."
-          : "That link didn't work. Ask for a new one."} <small className="muted">({sp.error})</small></p>}
+        <form action={signIn} className="stack">
+          <label className="field">
+            <span>Email</span>
+            <input name="email" type="email" required autoComplete="username" inputMode="email" autoCapitalize="none" />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input name="password" type="password" required autoComplete="current-password" enterKeyHint="go" />
+          </label>
+          <button className="btn primary" type="submit">Sign in</button>
+        </form>
+        {sp.error && <p className="note warn">Wrong email or password.</p>}
+        {sp.denied && <p className="note warn">That account isn&apos;t allowed here.</p>}
       </div>
     </main>
   );
