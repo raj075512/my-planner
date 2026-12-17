@@ -131,11 +131,6 @@ export async function saveAccount(form: FormData) {
       ["reel", "07:00"], ["reel", "15:00"], ["reel", "23:00"], ["carousel", "11:00"], ["carousel", "19:00"], ["slideshow", "13:00"], ["slideshow", "21:00"],
     ].map(([post_type, time_of_day]) => ({ account_id: accountId, post_type, time_of_day })));
   }
-  const token = String(form.get("token") ?? "").trim();
-  if (token) {
-    // Written with the service role into a table the browser can never read.
-    await admin().from("account_secrets").upsert({ account_id: accountId, access_token: token, updated_at: new Date().toISOString() });
-  }
   done();
 }
 
