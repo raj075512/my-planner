@@ -59,7 +59,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (noPick) recs.push({ title: `Pick a hook and caption for ${noPick} item${noPick > 1 ? "s" : ""}`, sub: "Ready items need both before they can be posted.", href: `/library${qs(cur, {})}` });
   if (pre.length) recs.push({ title: `Move ${pre.length} idea${pre.length > 1 ? "s" : ""} into production`, sub: "Scripts and ideas waiting in pre-production.", href: `/library${qs(cur, { stage: "idea" })}` });
   if (account.last_sync_error) recs.push({ title: "Instagram sync is failing", sub: account.last_sync_error, href: `/settings${qs(cur, {})}` });
-  else if (!account.last_synced_at) recs.push({ title: "Connect Instagram for analytics", sub: "Add the account's token in Settings to pull reach and comments daily.", href: `/settings${qs(cur, {})}` });
+  else if (!account.last_synced_at) recs.push({ title: "Connect Instagram for analytics", sub: "Add the account's IG_TOKEN_… in Netlify to pull reach and comments daily.", href: `/settings${qs(cur, {})}` });
 
   const today = dayKey(new Date(), tz);
   return (
