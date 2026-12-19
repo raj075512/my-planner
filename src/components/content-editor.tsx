@@ -29,12 +29,19 @@ export function HookVideo({ option, folder }: { option: Option; folder: string }
   );
 }
 
-export function MediaUpload({ id, folder, isVideo, current }: { id: string; folder: string; isVideo: boolean; current: string[] }) {
+const VIDEO = /\.(mp4|mov|m4v|webm)$/i;
+
+export function MediaUpload({ id, folder, isVideo, current, allowVideo = false }: { id: string; folder: string; isVideo: boolean; current: string[]; allowVideo?: boolean }) {
+  // A slideshow can be a video or a set of images: an empty one accepts either.
+  const either = allowVideo && !current.length;
   return (
     <span className="row">
-      <UploadButton folder={folder} accept={isVideo ? "video/*" : "image/*"} multiple={!isVideo}
-        label={current.length ? (isVideo ? "Replace video" : "Add slides") : (isVideo ? "Upload video" : "Upload slides")}
-        onDone={(p) => updateItem(id, { media_paths: isVideo ? p : [...current, ...p] })} />
+      <UploadButton folder={folder} accept={either ? "image/*,video/*" : isVideo ? "video/*" : "image/*"} multiple={!isVideo}
+        label={current.length ? (isVideo ? "Replace video" : "Add slides") : either ? "Upload video or slides" : (isVideo ? "Upload video" : "Upload slides")}
+        onDone={(p) => {
+          const vid = p.find((x) => VIDEO.test(x));
+          return updateItem(id, { media_paths: isVideo || vid ? [vid ?? p[0]!] : [...current, ...p] });
+        }} />
       {!isVideo && current.length > 0 && <button type="button" className="btn ghost sm" onClick={() => updateItem(id, { media_paths: [] })}>Clear slides</button>}
       <UploadButton folder={folder} accept="image/*" label="Set cover" onDone={(p) => updateItem(id, { cover_path: p[0]! })} />
     </span>

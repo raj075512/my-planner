@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { publishCheck, publishCreate, publishSlide, saveSong, setAiLabel } from "@/app/actions";
 import { uploadFiles, UploadButton } from "./upload";
 import { IMusic, IPlay } from "./icons";
+import { reloadIfStale, STALE } from "./stale-reload";
 
 const SLIDE_MS = 3200;
 
@@ -201,6 +202,7 @@ export function PublishPanel({ id, folder, username, kind, media, song, songStar
       await poll();
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
+      if (STALE.test(m)) { setMsg("The planner was just updated. Reloading the page: press Post again after it loads."); reloadIfStale(e); return; }
       setErr(/unexpected response/i.test(m) ? "The server didn't answer in time. Nothing was posted unless Instagram shows it; press Post again." : m); setMsg(null);
     } finally { setBusy(false); }
   }
@@ -220,10 +222,13 @@ export function PublishPanel({ id, folder, username, kind, media, song, songStar
           <li>Paste the caption (Copy caption below) → Share.</li>
         </ol>
         <small className="muted">The planner marks it Live on the next sync, or tap Live below.</small>
-        <details><summary className="muted sm">Or post from here without the song</summary>
-          <button type="button" className="btn sm" disabled={!ready || busy} onClick={go}>{busy && <span className="spinner" aria-hidden />}{busy ? "Posting…" : `Post to @${username} now (no music)`}</button>
-          {msg && <small className="muted">{msg}</small>}{err && <small className="err">{err}</small>}
-        </details>
+        <hr className="pub-sep" />
+        <b>Or post straight from here, without the song</b>
+        <small className="muted">Instagram doesn&apos;t let apps add its library songs, so this posts the {kind === "video" ? "video" : "slides"} as they are{kind === "video" ? " (silent)" : ""}. To use this, you can also tap the picked song again to unpick it.</small>
+        <label className="check"><input type="checkbox" checked={ai} disabled={busy} onChange={(e) => { setAi(e.target.checked); setAiLabel(id, e.target.checked); }} /> Label as AI-generated (Instagram&apos;s &ldquo;AI info&rdquo; tag)</label>
+        <button type="button" className="btn" disabled={!ready || busy} onClick={go}>{busy && <span className="spinner" aria-hidden />}{busy ? "Posting…" : `Post to @${username} now (no song)`}</button>
+        {!ready && <small className="muted">Pick a caption and add the media first.</small>}
+        {msg && <small className="muted">{msg}</small>}{err && <small className="err">{err}</small>}
       </div>
     );
   }
