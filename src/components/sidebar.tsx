@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Account } from "@/lib/types";
+import { langLabel } from "@/lib/lang";
 import { IChart, IChat, IFolder, IGear, IHome, ICal, IOut } from "./icons";
 import { signOut } from "@/app/actions";
 import { Submit } from "./submit";
@@ -26,6 +27,13 @@ export function Sidebar({ accounts, email }: { accounts: Account[]; email: strin
   const lang = sp.get("lang") ?? "";
   const shown = lang ? accounts.filter((a) => a.language === lang) : accounts;
   const current = sp.get("account") ?? shown[0]?.id ?? "";
+  const currentAcc = accounts.find((a) => a.id === current);
+  // Accounts grouped under their full language name, e.g. "English (EN)".
+  const accountOptions = [...new Set(shown.map((a) => a.language))].map((l) => (
+    <optgroup key={l} label={langLabel(l)}>
+      {shown.filter((a) => a.language === l).map((a) => <option key={a.id} value={a.id}>@{a.username}</option>)}
+    </optgroup>
+  ));
 
   const go = (patch: Record<string, string>) => {
     const p = new URLSearchParams(sp.toString());
@@ -50,14 +58,13 @@ export function Sidebar({ accounts, email }: { accounts: Account[]; email: strin
             <label className="side-sel"><span>Language</span>
               <select value={lang} onChange={(e) => go({ lang: e.target.value, account: "" })}>
                 <option value="">All languages</option>
-                {langs.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+                {langs.map((l) => <option key={l} value={l}>{langLabel(l)}</option>)}
               </select>
             </label>
           )}
           <label className="side-sel"><span>Account</span>
-            <select value={current} onChange={(e) => go({ account: e.target.value })}>
-              {shown.map((a) => <option key={a.id} value={a.id}>@{a.username} · {a.language.toUpperCase()}</option>)}
-            </select>
+            <select value={current} onChange={(e) => go({ account: e.target.value })}>{accountOptions}</select>
+            {currentAcc && <small className="side-lang">{langLabel(currentAcc.language)}</small>}
           </label>
           <form action={signOut}><Submit className="side-out" busy="Signing out…"><IOut size={18} /> Sign out</Submit></form>
         </div>
@@ -66,13 +73,11 @@ export function Sidebar({ accounts, email }: { accounts: Account[]; email: strin
         <img src="/icon.png" alt="" width={30} height={30} className="brand-icon" />
         {langs.length > 1 && (
           <select aria-label="Language" value={lang} onChange={(e) => go({ lang: e.target.value, account: "" })}>
-            <option value="">All</option>
-            {langs.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+            <option value="">All languages</option>
+            {langs.map((l) => <option key={l} value={l}>{langLabel(l)}</option>)}
           </select>
         )}
-        <select aria-label="Account" className="grow" value={current} onChange={(e) => go({ account: e.target.value })}>
-          {shown.map((a) => <option key={a.id} value={a.id}>@{a.username}</option>)}
-        </select>
+        <select aria-label="Account" className="grow" value={current} onChange={(e) => go({ account: e.target.value })}>{accountOptions}</select>
       </header>
       <nav className="tabbar" aria-label="Main">
         {NAV.map(({ href, label, short, Icon }) => (

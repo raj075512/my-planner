@@ -7,10 +7,10 @@ import { SlotsEditor } from "@/components/slots-editor";
 import { SyncButton } from "@/components/client";
 import { saveAccount } from "@/app/actions";
 import { Submit } from "@/components/submit";
+import { LANGS, langLabel } from "@/lib/lang";
 
 export const metadata = { title: "Settings" };
 
-const LANGS: Record<string, string> = { en: "English", es: "Spanish", fr: "French", de: "German", ja: "Japanese", pt: "Portuguese", it: "Italian", hi: "Hindi", ar: "Arabic", ko: "Korean", nl: "Dutch", tr: "Turkish" };
 const ZONES = ["Europe/London", "Europe/Madrid", "Europe/Paris", "Europe/Berlin", "Europe/Rome", "Asia/Tokyo", "America/Sao_Paulo", "America/New_York", "America/Los_Angeles", "Asia/Kolkata", "Asia/Dubai", "Asia/Seoul", "Australia/Sydney"];
 
 function AccountForm({ a, hasToken }: { a?: Account; hasToken?: boolean }) {
@@ -23,7 +23,7 @@ function AccountForm({ a, hasToken }: { a?: Account; hasToken?: boolean }) {
         <label className="field"><span>Display name</span><input name="display_name" defaultValue={a?.display_name ?? ""} /></label>
         <label className="field"><span>Language</span>
           <select name="language" defaultValue={a?.language ?? "en"}>
-            {Object.entries(LANGS).map(([code, name]) => <option key={code} value={code}>{name} ({code})</option>)}
+            {Object.entries(LANGS).map(([code, name]) => <option key={code} value={code}>{name} ({code.toUpperCase()})</option>)}
           </select></label>
         <label className="field"><span>Instagram user ID</span><input name="ig_user_id" defaultValue={a?.ig_user_id ?? ""} inputMode="numeric" /></label>
         <label className="field"><span>Timezone (posting times follow it)</span>
@@ -61,7 +61,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <details>
                 <summary>
                   <b>@{a.username}</b>
-                  <span className="chip">{a.language.toUpperCase()}</span>
+                  <span className="chip">{langLabel(a.language)}</span>
                   <span className="muted sm grow">{tzCity(a.timezone)} · {a.last_synced_at ? `synced ${ago(a.last_synced_at)}` : "not connected yet"}</span>
                   <span className={`conn ${withToken.has(a.id) && a.ig_user_id ? "ok" : ""}`} title={withToken.has(a.id) && a.ig_user_id ? "Connected" : "Needs user ID and its Netlify token"} />
                 </summary>
