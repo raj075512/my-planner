@@ -2,6 +2,7 @@
 import { useRef, useState, useTransition } from "react";
 import { setIgSong } from "@/app/actions";
 import type { TrendingSong } from "@/lib/types";
+import { langLabel } from "@/lib/lang";
 import { IMusic } from "./icons";
 
 const LANG: Record<string, string> = { en: "UK", es: "Spain", pt: "Brazil", de: "Germany", fr: "France", ja: "Japan" };
@@ -31,7 +32,7 @@ export function TrendingSongs({ id, language, songs, selected }: { id: string; l
   if (!songs.length) return <p className="empty">No list for this language yet. Ask Claude to refresh this week&apos;s songs.</p>;
   return (
     <div className="tsongs">
-      <small className="muted">Top 5 for {LANG[language] ?? language}, week of {new Date(songs[0]!.week_of).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. Check the ↗ trend arrow in Instagram&apos;s music picker before posting.</small>
+      <small className="muted">Top 5 for {langLabel(language)} · {LANG[language] ?? language}, week of {new Date(songs[0]!.week_of).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. Check the ↗ trend arrow in Instagram&apos;s music picker before posting.</small>
       {songs.map((s) => (
         <div key={s.id} className={`tsong ${pick === s.id ? "on" : ""}`}>
           <button type="button" className={`tsong-play ${playing === s.id ? "on" : ""}`} disabled={!s.preview_url} onClick={() => listen(s)}

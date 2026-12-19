@@ -6,6 +6,7 @@ import { TYPE_LABEL, type PostType } from "@/lib/types";
 import { Card, Empty, Head, TypeTabs, n } from "@/components/ui";
 import { LineChart } from "@/components/charts";
 import { SyncButton } from "@/components/client";
+import { langLabel } from "@/lib/lang";
 import { NoAccount } from "@/components/no-account";
 
 export const metadata = { title: "Analytics" };
@@ -63,7 +64,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   }
 
   const syncedOnce = accounts.some((a) => ids.includes(a.id) && a.last_synced_at);
-  const scopeName = scope === "all" ? `${group.length} account${group.length > 1 ? "s" : ""}${lang ? ` (${lang.toUpperCase()})` : ""}` : `@${account.username}`;
+  const scopeName = scope === "all" ? `${group.length} account${group.length > 1 ? "s" : ""}${lang ? ` (${langLabel(lang)})` : ""}` : `@${account.username}`;
 
   return (
     <div className="page">
@@ -71,7 +72,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
         <div className="seg">{[7, 28, 90].map((r) => <Link key={r} className={r === range ? "on" : ""} href={`/analytics${qs(cur, { ...keep, range: r === 28 ? null : String(r) })}`}>{r} days</Link>)}</div>
         {group.length > 1 && <div className="seg">
           <Link className={scope === "one" ? "on" : ""} href={`/analytics${qs(cur, { ...keep, scope: null })}`}>This account</Link>
-          <Link className={scope === "all" ? "on" : ""} href={`/analytics${qs(cur, { ...keep, scope: "all" })}`}>All{lang ? ` ${lang.toUpperCase()}` : ""}</Link>
+          <Link className={scope === "all" ? "on" : ""} href={`/analytics${qs(cur, { ...keep, scope: "all" })}`}>All{lang ? ` ${langLabel(lang)}` : ""}</Link>
         </div>}
       </Head>
       <TypeTabs type={type} href={(x: PostType) => `/analytics${qs(cur, { ...keep, type: x })}`} />
@@ -171,7 +172,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>Account</th><th>Language</th><th className="r">Posts</th><th className="r">Reach</th><th className="r">Views</th><th className="r">Eng. rate</th></tr></thead>
             <tbody>{perAccount.map(({ a, t: at }) => (
-              <tr key={a.id}><td>@{a.username}</td><td>{a.language.toUpperCase()}</td><td className="r">{at.posts}</td><td className="r">{n(at.reach)}</td><td className="r">{n(at.views)}</td><td className="r">{pct(at.er)}</td></tr>
+              <tr key={a.id}><td>@{a.username}</td><td>{langLabel(a.language)}</td><td className="r">{at.posts}</td><td className="r">{n(at.reach)}</td><td className="r">{n(at.views)}</td><td className="r">{pct(at.er)}</td></tr>
             ))}</tbody>
           </table></div>
         </Card>

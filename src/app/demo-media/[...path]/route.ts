@@ -10,7 +10,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   if (!file.startsWith(DEMO_MEDIA_DIR + path.sep) || !fs.existsSync(file)) return new Response("Not found", { status: 404 });
   const size = fs.statSync(file).size;
   const type = file.endsWith(".mp4") ? "video/mp4" : "application/octet-stream";
-  const dl: Record<string, string> = new URL(req.url).searchParams.has("download") ? { "content-disposition": `attachment; filename="${path.basename(file)}"` } : {};
+  const dl: Record<string, string> = new URL(req.url).searchParams.has("download") ? { "content-disposition": `attachment; filename="${(new URL(req.url).searchParams.get("download") || "").replace(/[^\w.-]/g, "") || path.basename(file)}"` } : {};
   const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get("range") ?? "");
   if (m) {
     const start = m[1] ? +m[1] : 0, end = m[2] ? Math.min(+m[2], size - 1) : size - 1;
