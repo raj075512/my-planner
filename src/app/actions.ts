@@ -240,3 +240,10 @@ export async function publishCheck(id: string): Promise<PublishResult> {
     return { status: "error", error };
   }
 }
+
+/** Pick (or clear) this week's Instagram song for a post. The song itself is added in the Instagram app. */
+export async function setIgSong(id: string, songId: string | null) {
+  const { supabase } = await requireOwner();
+  await supabase.from("content_items").update({ ig_song_id: songId }).eq("id", id);
+  done();
+}
