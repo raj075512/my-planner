@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { publishCheck, publishCreate, publishSlide, saveSong, setAiLabel } from "@/app/actions";
 import { uploadFiles, UploadButton } from "./upload";
 import { IMusic, IPlay } from "./icons";
+import { reloadIfStale, STALE } from "./stale-reload";
 
 const SLIDE_MS = 3200;
 
@@ -201,6 +202,7 @@ export function PublishPanel({ id, folder, username, kind, media, song, songStar
       await poll();
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
+      if (STALE.test(m)) { setMsg("The planner was just updated. Reloading the page: press Post again after it loads."); reloadIfStale(e); return; }
       setErr(/unexpected response/i.test(m) ? "The server didn't answer in time. Nothing was posted unless Instagram shows it; press Post again." : m); setMsg(null);
     } finally { setBusy(false); }
   }
