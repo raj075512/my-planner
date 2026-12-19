@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { chooseOption, markScheduled, moveItem, setSong, setStage, syncNow, setReplied } from "@/app/actions";
+import { checkPostedNow, chooseOption, markScheduled, moveItem, setSong, setStage, syncNow, setReplied } from "@/app/actions";
 import type { Stage } from "@/lib/types";
 import { ICheck, ICopy, IDown, IMusic, ICal, ILive, IUp, IRefresh } from "./icons";
 
@@ -85,5 +85,20 @@ export function RepliedToggle({ id, replied }: { id: string; replied: boolean })
     <button type="button" className={`chip ${replied ? "on" : ""} ${pending ? "busy" : ""}`} onClick={() => run(() => setReplied(id, !replied))}>
       <ICheck size={14} /> {replied ? "Replied" : "Mark replied"}
     </button>
+  );
+}
+
+/** Reads the account's latest Instagram posts now and ticks the matching planner items Live. */
+export function CheckPosted({ accountId }: { accountId: string }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <span className="row">
+      <button type="button" className="btn sm" disabled={pending} onClick={() => start(async () => {
+        const r = await checkPostedNow(accountId);
+        setMsg("skipped" in r && r.skipped ? r.skipped : r.ticked ? `Ticked ${r.ticked} as posted` : "Nothing new posted");
+      })}><IRefresh size={15} /> {pending ? "Checking…" : "Check Instagram now"}</button>
+      {msg && <small className="muted">{msg}</small>}
+    </span>
   );
 }

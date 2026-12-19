@@ -2,11 +2,11 @@ import Link from "next/link";
 import { base, loadOptions, loadPlan, qs, type Search, one } from "@/lib/data";
 import { planSlots } from "@/lib/schedule";
 import { signAll } from "@/lib/media";
-import { fmtTime, istAlso, relDay, tzCity } from "@/lib/time";
+import { dayKey, fmtTime, istAlso, relDay, tzCity } from "@/lib/time";
 import { POST_TYPES, TYPE_ONE, type PostType } from "@/lib/types";
 import { Head, Thumb, TYPE_ICON } from "@/components/ui";
-import { Copy, Move, Steps } from "@/components/client";
-import { IPlus } from "@/components/icons";
+import { CheckPosted, Copy, Move, Steps } from "@/components/client";
+import { ICheck, IPlus } from "@/components/icons";
 import { NoAccount } from "@/components/no-account";
 
 export const metadata = { title: "Planner" };
@@ -24,7 +24,11 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
   const plan = planSlots(slots.filter((s) => show === "all" || s.post_type === show), items, days, new Date(), tz);
   const filled = plan.filter((p) => p.item).map((p) => p.item!);
   const opts = await loadOptions(supabase, filled.map((i) => i.id));
-  const urls = await signAll(supabase, filled.flatMap((i) => [i.cover_path, i.media_paths[0]]));
+  // Posted in the last 7 days (ticked by the 15-minute Instagram check, or by hand): shown in their own list with a tick.
+  const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+  const posted = items.filter((i) => i.stage === "live" && (show === "all" || i.post_type === show) && (i.posted_at ?? "") >= weekAgo)
+    .sort((a, b) => (b.posted_at ?? "").localeCompare(a.posted_at ?? ""));
+  const urls = await signAll(supabase, [...filled, ...posted].flatMap((i) => [i.cover_path, i.media_paths[0]]));
   const byDay = new Map<string, typeof plan>();
   for (const p of plan) byDay.set(p.day, [...(byDay.get(p.day) ?? []), p]);
   const firstOpen = plan.find((p) => p.item && p.item.stage !== "scheduled" && p.item.stage !== "live")?.item?.id;
@@ -49,9 +53,32 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
           <li><b>Save video</b> (or the slides) to your phone and <b>Copy caption</b>.</li>
           <li>Instagram → + → pick the media → add a song from Instagram&apos;s library → tick <b>Song</b>.</li>
           <li>Paste the caption → Advanced settings → <b>Schedule</b> for the slot time → tick <b>Scheduled</b>.</li>
-          <li>Once it&apos;s live, the nightly sync ticks <b>Live</b> (or tick it yourself).</li>
+          <li>Once it&apos;s live, the planner sees it within 15 minutes, ticks it and moves it to <b>Posted</b> (or tick <b>Live</b> yourself).</li>
         </ol>
       </details>
+      <section className="day posted-sec">
+        <div className="row"><h2 className="grow"><ICheck size={18} /> Posted <small className="muted">{posted.length} in the last 7 days · checked with Instagram every 15 minutes</small></h2><CheckPosted accountId={account.id} /></div>
+        {posted.length ? (
+          <ul className="slots">
+            {posted.slice(0, 14).map((it) => {
+              const Icon = TYPE_ICON[it.post_type];
+              const when = it.posted_at ? new Date(it.posted_at) : null;
+              return (
+                <li key={it.id} className={`slot posted t-${it.post_type}`}>
+                  <div className="slot-t"><b>{when ? `${relDay(dayKey(when, tz), tz)} ${fmtTime(when, tz)}` : "Posted"}</b><span className="type"><Icon size={14} /> {TYPE_ONE[it.post_type]}</span></div>
+                  <div className="slot-b">
+                    <Link href={`/content/${it.id}${qs(cur, { type: it.post_type })}`}><Thumb type={it.post_type} url={urls[it.cover_path ?? ""] ?? urls[it.media_paths[0] ?? ""]} /></Link>
+                    <div className="grow">
+                      <div className="row"><span className="tick" aria-label="Posted"><ICheck size={14} /></span><Link className="ttl grow" href={`/content/${it.id}${qs(cur, { type: it.post_type })}`}>{it.title}</Link></div>
+                      {it.permalink && <a className="muted sm" href={it.permalink} target="_blank" rel="noopener noreferrer">View on Instagram ↗</a>}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="muted sm">Nothing posted from the planner yet this week. Once a post is live on Instagram it moves here with a tick.</p>}
+      </section>
       {[...byDay.entries()].map(([day, list]) => (
         <section key={day} className="day">
           <h2>{relDay(day, tz)} <small className="muted">{list.filter((p) => p.item).length}/{list.length} filled</small></h2>

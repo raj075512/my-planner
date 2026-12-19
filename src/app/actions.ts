@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
-import { syncAccount } from "@/lib/instagram";
+import { syncAccount, checkPosted } from "@/lib/instagram";
 import { containerStatus, contextFor, createCarousel, createChild, createReel, publishContainer } from "@/lib/publish";
 import { POST_TYPES, STAGES, type PostType, type Stage } from "@/lib/types";
 
@@ -141,6 +141,14 @@ export async function saveSlots(accountId: string, type: PostType, times: string
   await supabase.from("schedule_slots").delete().eq("account_id", accountId).eq("post_type", type);
   if (clean.length) await supabase.from("schedule_slots").insert(clean.map((t) => ({ account_id: accountId, post_type: type, time_of_day: t })));
   done();
+}
+
+/** "Check Instagram now" on the planner: tick Live whatever this account has posted. */
+export async function checkPostedNow(accountId: string) {
+  await requireOwner();
+  const r = await checkPosted(admin(), accountId).catch((e) => ({ ticked: 0, skipped: e instanceof Error ? e.message : String(e) }));
+  done();
+  return r;
 }
 
 export async function syncNow(accountId: string) {
