@@ -108,7 +108,7 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
       </div>
 
       <div className="grid-2">
-        <Card title="Media"><MediaUpload id={it.id} folder={folder} isVideo={isVideo} current={it.media_paths} /></Card>
+        <Card title="Media"><MediaUpload id={it.id} folder={folder} isVideo={isVideo} current={it.media_paths} allowVideo={it.post_type === "slideshow"} /></Card>
         <Card title="Details"><TitleNotes id={it.id} title={it.title} notes={it.notes} /></Card>
         <Card title="Edit the 5 hooks"><OptionsEditor id={it.id} kind="hook" options={hooks} /></Card>
         <Card title="Edit the 5 captions"><OptionsEditor id={it.id} kind="caption" options={caps} /></Card>
