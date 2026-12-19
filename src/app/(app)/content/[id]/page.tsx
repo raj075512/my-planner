@@ -10,6 +10,7 @@ import { Card, Head } from "@/components/ui";
 import { Copy, Move, PickOption, StageSelect, Steps } from "@/components/client";
 import { DeleteButton, HookVideo, MediaUpload, OptionsEditor, TitleNotes } from "@/components/content-editor";
 import { IArrow, IDownload, IExternal } from "@/components/icons";
+import { PostPreview, PublishPanel, SongPicker } from "@/components/post-preview";
 import { deleteItem } from "@/app/actions";
 
 export default async function ContentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
@@ -26,10 +27,11 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
   const caps = opts.filter((o) => o.kind === "caption");
   const hook = hooks.find((o) => o.idx === it.selected_hook) ?? null;
   const cap = caps.find((o) => o.idx === it.selected_caption) ?? null;
-  const isVideo = it.post_type === "reel";
+  // Reels are videos; a slideshow can be a video (mp4) or a set of images.
+  const isVideo = it.post_type === "reel" || /\.(mp4|mov|m4v|webm)$/i.test(it.media_paths[0] ?? "");
 
   const media = hook?.media_path && isVideo ? [hook.media_path] : it.media_paths;
-  const urls = await signAll(supabase, [...media, it.cover_path, ...hooks.map((h) => h.media_path)]);
+  const urls = await signAll(supabase, [...media, it.cover_path, it.song_path, ...hooks.map((h) => h.media_path)]);
   const { data: dl } = media.length ? await supabase.storage.from("content").createSignedUrls(media, 3600, { download: true }) : { data: [] };
 
   const { slots, items } = await loadPlan(supabase, it.account_id);
@@ -47,12 +49,10 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
 
       <div className="content-grid">
         <Card title="Ready to post" sub={ready ? (slot ? `Goes out ${relDay(dayKey(slot.when, tz), tz)} at ${fmtTime(slot.when, tz)}${istAlso(slot.when, tz) ? ` ${tzCity(tz)} time (${istAlso(slot.when, tz)})` : ""}` : "Not in a slot yet: mark it Ready and it joins the queue.") : "Pick a hook and a caption, and upload the media."} className="ready">
-          <div className={`preview ${isVideo ? "v" : "s"}`}>
-            {media.length ? (isVideo
-              ? <video src={urls[media[0]!]} controls playsInline preload="metadata" poster={it.cover_path ? urls[it.cover_path] : undefined} />
-              : <div className="slides">{media.map((p, i) => <img key={p} src={urls[p]} alt={`Slide ${i + 1}`} loading="lazy" />)}</div>)
-              : <p className="empty">No {isVideo ? "video" : "slides"} yet.</p>}
-          </div>
+          {media.length
+            ? <PostPreview username={acc?.username ?? ""} kind={isVideo ? "video" : "slides"} media={media.map((p) => urls[p]!).filter(Boolean)}
+                caption={cap?.body ?? ""} song={it.song_path ? urls[it.song_path] ?? null : null} songStart={it.song_start ?? 0} songTitle={it.song_title ?? null} />
+            : <p className="empty">No {isVideo ? "video" : "slides"} yet.</p>}
           {hook && <p className="ready-hook"><small className="muted">Hook {hook.idx}{hook.media_path ? " · its own video" : ""}</small>{hook.body}</p>}
           {cap && <pre className="ready-cap">{cap.body}</pre>}
           <div className="actions">
@@ -60,6 +60,11 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
             {cap && <Copy text={cap.body} />}
             <a className="btn" href="instagram://camera"><IExternal size={18} /> Instagram</a>
           </div>
+          {it.stage !== "live" || it.publish_status === "published" ? (
+            <PublishPanel id={it.id} folder={folder} username={acc?.username ?? ""} kind={isVideo ? "video" : "slides"} media={media.map((p) => urls[p]!).filter(Boolean)}
+              song={it.song_path ? urls[it.song_path] ?? null : null} songStart={it.song_start ?? 0} aiLabel={it.ai_label !== false} ready={ready}
+              status={it.publish_status ?? null} error={it.publish_error ?? null} permalink={it.publish_status === "published" ? it.permalink : null} />
+          ) : null}
           <Steps id={it.id} stage={it.stage} song={it.song_added} slotIso={slot?.when.toISOString() ?? it.scheduled_for} />
           {it.permalink && <a className="muted sm" href={it.permalink} target="_blank" rel="noopener noreferrer">View on Instagram ↗</a>}
         </Card>
@@ -75,6 +80,9 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
               ))}
               {!hooks.length && <p className="empty">No hooks yet. Write up to 5 below.</p>}
             </div>
+          </Card>
+          <Card title="Song" sub="Hear the post with its song. For videos the song is mixed in when you post.">
+            <SongPicker id={it.id} folder={folder} title={it.song_title ?? null} start={it.song_start ?? 0} hasSong={Boolean(it.song_path)} />
           </Card>
           <Card title="Pick a caption" sub="Copied exactly as shown into Instagram.">
             <div className="opts">

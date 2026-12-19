@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { syncAccount } from "@/lib/instagram";
+import { containerStatus, contextFor, createContainer, publishContainer } from "@/lib/publish";
 import { POST_TYPES, STAGES, type PostType, type Stage } from "@/lib/types";
 
 const done = () => revalidatePath("/", "layout");
@@ -159,4 +160,83 @@ export async function signOut() {
   const { supabase } = await requireOwner();
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+/* ── Song preview ─────────────────────────────────── */
+
+export async function saveSong(id: string, patch: { song_path?: string | null; song_title?: string | null; song_start?: number }) {
+  const { supabase } = await requireOwner();
+  const row: Record<string, unknown> = {};
+  if (patch.song_path !== undefined) row.song_path = patch.song_path;
+  if (patch.song_title !== undefined) row.song_title = patch.song_title?.slice(0, 120) || null;
+  if (patch.song_start !== undefined) row.song_start = Math.max(0, Math.min(3600, Number(patch.song_start) || 0));
+  if (patch.song_path === null) Object.assign(row, { song_title: null, song_start: 0 });
+  await supabase.from("content_items").update(row).eq("id", id);
+  done();
+}
+
+export async function setAiLabel(id: string, on: boolean) {
+  const { supabase } = await requireOwner();
+  await supabase.from("content_items").update({ ai_label: on }).eq("id", id);
+  done();
+}
+
+/* ── Post straight to Instagram ───────────────────── */
+
+type PublishResult = { status: "processing" | "published" | "error"; error?: string; permalink?: string | null };
+
+/** paths: the files prepared in the browser (4:5 JPEG slides, or the video with the song mixed in). */
+export async function publishStart(id: string, paths: string[]): Promise<PublishResult> {
+  const { supabase } = await requireOwner();
+  const { data: it } = await supabase.from("content_items").select("id, account_id, post_type, stage, selected_caption, ai_label, publish_status").eq("id", id).single();
+  if (!it) return { status: "error", error: "Post not found" };
+  if (it.stage === "live" || it.publish_status === "published") return { status: "error", error: "Already posted" };
+  const prefix = `${it.account_id}/${it.id}/ig/`;
+  if (!paths.length || paths.some((p) => !p.startsWith(prefix))) return { status: "error", error: "Prepared files are missing" };
+  const { data: cap } = await supabase.from("content_options").select("body").eq("content_id", id).eq("kind", "caption").eq("idx", it.selected_caption ?? 1).maybeSingle();
+  if (!cap?.body) return { status: "error", error: "Pick a caption first" };
+  try {
+    const ctx = await contextFor(supabase, it.account_id);
+    const { data: signed } = await supabase.storage.from("content").createSignedUrls(paths, 6 * 3600);
+    const urls = (signed ?? []).map((s) => s.signedUrl).filter(Boolean) as string[];
+    if (urls.length !== paths.length) throw new Error("Could not sign the prepared files");
+    const kind = paths[0]!.endsWith(".mp4") ? "video" : "carousel";
+    const container = await createContainer(ctx, { kind, urls, caption: cap.body, ai: it.ai_label !== false });
+    await supabase.from("content_items").update({ ig_container_id: container, publish_status: "processing", publish_error: null }).eq("id", id);
+    done();
+    return publishCheck(id);
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    await supabase.from("content_items").update({ publish_status: "error", publish_error: error }).eq("id", id);
+    done();
+    return { status: "error", error };
+  }
+}
+
+/** Called every few seconds by the page until Instagram has processed the media, then publishes it. */
+export async function publishCheck(id: string): Promise<PublishResult> {
+  const { supabase } = await requireOwner();
+  const { data: it } = await supabase.from("content_items").select("id, account_id, ig_container_id, publish_status, permalink").eq("id", id).single();
+  if (!it?.ig_container_id) return { status: "error", error: "Nothing is being posted" };
+  if (it.publish_status === "published") return { status: "published", permalink: it.permalink };
+  try {
+    const ctx = await contextFor(supabase, it.account_id);
+    const st = await containerStatus(ctx, it.ig_container_id);
+    if (st.code === "IN_PROGRESS") return { status: "processing" };
+    if (st.code === "ERROR" || st.code === "EXPIRED") throw new Error(`Instagram could not process it (${st.code}${st.detail ? `: ${st.detail}` : ""})`);
+    // Claim the publish so two polls can't post twice.
+    const { data: claimed } = await supabase.from("content_items").update({ publish_status: "published" }).eq("id", id).eq("publish_status", "processing").select("id");
+    if (!claimed?.length) return { status: "processing" };
+    const pub = await publishContainer(ctx, it.ig_container_id);
+    await supabase.from("content_items").update({
+      stage: "live", posted_at: pub.timestamp, ig_media_id: pub.mediaId, permalink: pub.permalink, publish_error: null,
+    }).eq("id", id);
+    done();
+    return { status: "published", permalink: pub.permalink };
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    await supabase.from("content_items").update({ publish_status: "error", publish_error: error }).eq("id", id);
+    done();
+    return { status: "error", error };
+  }
 }
