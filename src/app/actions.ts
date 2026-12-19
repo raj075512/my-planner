@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { syncAccount } from "@/lib/instagram";
-import { containerStatus, contextFor, createContainer, publishContainer } from "@/lib/publish";
+import { containerStatus, contextFor, createCarousel, createChild, createReel, publishContainer } from "@/lib/publish";
 import { POST_TYPES, STAGES, type PostType, type Stage } from "@/lib/types";
 
 const done = () => revalidatePath("/", "layout");
@@ -185,31 +185,61 @@ export async function setAiLabel(id: string, on: boolean) {
 
 type PublishResult = { status: "processing" | "published" | "error"; error?: string; permalink?: string | null };
 
-/** paths: the files prepared in the browser (4:5 JPEG slides, or the video with the song mixed in). */
-export async function publishStart(id: string, paths: string[]): Promise<PublishResult> {
+/** Loads and checks the post before any Instagram call. */
+async function publishable(id: string) {
   const { supabase } = await requireOwner();
-  const { data: it } = await supabase.from("content_items").select("id, account_id, post_type, stage, selected_caption, ai_label, publish_status").eq("id", id).single();
-  if (!it) return { status: "error", error: "Post not found" };
-  if (it.stage === "live" || it.publish_status === "published") return { status: "error", error: "Already posted" };
-  const prefix = `${it.account_id}/${it.id}/ig/`;
-  if (!paths.length || paths.some((p) => !p.startsWith(prefix))) return { status: "error", error: "Prepared files are missing" };
-  const { data: cap } = await supabase.from("content_options").select("body").eq("content_id", id).eq("kind", "caption").eq("idx", it.selected_caption ?? 1).maybeSingle();
-  if (!cap?.body) return { status: "error", error: "Pick a caption first" };
+  const { data: it } = await supabase.from("content_items").select("id, account_id, stage, selected_caption, ai_label, publish_status").eq("id", id).single();
+  if (!it) throw new Error("Post not found");
+  if (it.stage === "live" || it.publish_status === "published") throw new Error("Already posted");
+  return { supabase, it, prefix: `${it.account_id}/${it.id}/ig/` };
+}
+
+async function failed(id: string, e: unknown): Promise<PublishResult> {
+  const error = e instanceof Error ? e.message : String(e);
+  const { supabase } = await requireOwner();
+  await supabase.from("content_items").update({ publish_status: "error", publish_error: error }).eq("id", id);
+  done();
+  return { status: "error", error };
+}
+
+/** Step 1 (carousels): send ONE prepared 4:5 slide to Instagram. Returns its container id. */
+export async function publishSlide(id: string, path: string): Promise<{ child?: string; error?: string }> {
   try {
+    const { supabase, it, prefix } = await publishable(id);
+    if (!path.startsWith(prefix) || !path.endsWith(".jpg")) throw new Error("Prepared slide is missing");
     const ctx = await contextFor(supabase, it.account_id);
-    const { data: signed } = await supabase.storage.from("content").createSignedUrls(paths, 6 * 3600);
-    const urls = (signed ?? []).map((s) => s.signedUrl).filter(Boolean) as string[];
-    if (urls.length !== paths.length) throw new Error("Could not sign the prepared files");
-    const kind = paths[0]!.endsWith(".mp4") ? "video" : "carousel";
-    const container = await createContainer(ctx, { kind, urls, caption: cap.body, ai: it.ai_label !== false });
+    const { data: signed } = await supabase.storage.from("content").createSignedUrl(path, 6 * 3600);
+    if (!signed?.signedUrl) throw new Error("Could not sign the slide");
+    return { child: await createChild(ctx, signed.signedUrl) };
+  } catch (e) {
+    return { error: (await failed(id, e)).error };
+  }
+}
+
+/** Step 2: create the post container (carousel from its slides, or a Reel from the prepared video) with the selected caption. */
+export async function publishCreate(id: string, input: { children?: string[]; video?: string }): Promise<PublishResult> {
+  try {
+    const { supabase, it, prefix } = await publishable(id);
+    const { data: cap } = await supabase.from("content_options").select("body").eq("content_id", id).eq("kind", "caption").eq("idx", it.selected_caption ?? 1).maybeSingle();
+    if (!cap?.body) throw new Error("Pick a caption first");
+    const ctx = await contextFor(supabase, it.account_id);
+    const ai = it.ai_label !== false;
+    let container: string;
+    if (input.video) {
+      if (!input.video.startsWith(prefix) || !input.video.endsWith(".mp4")) throw new Error("Prepared video is missing");
+      const { data: signed } = await supabase.storage.from("content").createSignedUrl(input.video, 6 * 3600);
+      if (!signed?.signedUrl) throw new Error("Could not sign the video");
+      container = await createReel(ctx, signed.signedUrl, cap.body, ai);
+    } else {
+      const children = input.children ?? [];
+      if (children.some((c) => !/^\d+$/.test(c))) throw new Error("Bad slide container");
+      container = await createCarousel(ctx, children, cap.body, ai);
+    }
     await supabase.from("content_items").update({ ig_container_id: container, publish_status: "processing", publish_error: null }).eq("id", id);
     done();
-    return publishCheck(id);
+    return { status: "processing" };
   } catch (e) {
-    const error = e instanceof Error ? e.message : String(e);
-    await supabase.from("content_items").update({ publish_status: "error", publish_error: error }).eq("id", id);
-    done();
-    return { status: "error", error };
+    return failed(id, e);
   }
 }
 
@@ -239,4 +269,11 @@ export async function publishCheck(id: string): Promise<PublishResult> {
     done();
     return { status: "error", error };
   }
+}
+
+/** Pick (or clear) this week's Instagram song for a post. The song itself is added in the Instagram app. */
+export async function setIgSong(id: string, songId: string | null) {
+  const { supabase } = await requireOwner();
+  await supabase.from("content_items").update({ ig_song_id: songId }).eq("id", id);
+  done();
 }

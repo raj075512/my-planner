@@ -30,20 +30,24 @@ export async function contextFor(sb: SupabaseClient, accountId: string): Promise
   return { token, igUser: acc.ig_user_id };
 }
 
-/** Creates the Instagram container(s). Returns the container id to poll and publish. */
-export async function createContainer(c: Ctx, input: { kind: "carousel" | "video"; urls: string[]; caption: string; ai: boolean }) {
-  const ai: Record<string, string> = input.ai ? { is_ai_generated: "true" } : {};
-  if (input.kind === "video") {
-    const r = await ig(c.token, "POST", `${c.igUser}/media`, { media_type: "REELS", video_url: input.urls[0]!, caption: input.caption, share_to_feed: "true", ...ai });
-    return r.id as string;
-  }
-  if (input.urls.length < 2 || input.urls.length > 20) throw new Error("A carousel needs 2 to 20 slides.");
-  const children: string[] = [];
-  for (const url of input.urls) {
-    const r = await ig(c.token, "POST", `${c.igUser}/media`, { image_url: url, is_carousel_item: "true" });
-    children.push(r.id);
-  }
-  const r = await ig(c.token, "POST", `${c.igUser}/media`, { media_type: "CAROUSEL", children: children.join(","), caption: input.caption, ...ai });
+/* Each function makes ONE Instagram call, so every server action stays well under Netlify's function time limit. */
+
+/** One carousel slide. Instagram downloads the image during this call (a few seconds). */
+export async function createChild(c: Ctx, imageUrl: string) {
+  const r = await ig(c.token, "POST", `${c.igUser}/media`, { image_url: imageUrl, is_carousel_item: "true" });
+  return r.id as string;
+}
+
+/** The carousel itself, from its slide containers, with the caption. */
+export async function createCarousel(c: Ctx, children: string[], caption: string, ai: boolean) {
+  if (children.length < 2 || children.length > 20) throw new Error("A carousel needs 2 to 20 slides.");
+  const r = await ig(c.token, "POST", `${c.igUser}/media`, { media_type: "CAROUSEL", children: children.join(","), caption, ...(ai ? { is_ai_generated: "true" } : {}) });
+  return r.id as string;
+}
+
+/** A Reel. Instagram fetches and processes the video afterwards; poll containerStatus. */
+export async function createReel(c: Ctx, videoUrl: string, caption: string, ai: boolean) {
+  const r = await ig(c.token, "POST", `${c.igUser}/media`, { media_type: "REELS", video_url: videoUrl, caption, share_to_feed: "true", ...(ai ? { is_ai_generated: "true" } : {}) });
   return r.id as string;
 }
 

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { publishCheck, publishStart, saveSong, setAiLabel } from "@/app/actions";
+import { publishCheck, publishCreate, publishSlide, saveSong, setAiLabel } from "@/app/actions";
 import { uploadFiles, UploadButton } from "./upload";
 import { IMusic, IPlay } from "./icons";
 
@@ -136,9 +136,10 @@ async function mixSong(videoUrl: string, songUrl: string, start: number, onLog: 
   return new Blob([new Uint8Array(data as Uint8Array)], { type: "video/mp4" });
 }
 
-export function PublishPanel({ id, folder, username, kind, media, song, songStart, aiLabel, ready, status, error, permalink }: {
+export function PublishPanel({ id, folder, username, kind, media, song, songStart, aiLabel, ready, status, error, permalink, igSong }: {
   id: string; folder: string; username: string; kind: "video" | "slides"; media: string[]; song: string | null; songStart: number;
   aiLabel: boolean; ready: boolean; status: "processing" | "error" | "published" | null; error: string | null; permalink: string | null;
+  igSong?: { title: string; artist: string } | null;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -166,13 +167,14 @@ export function PublishPanel({ id, folder, username, kind, media, song, songStar
 
   async function go() {
     const what = kind === "video" ? "this video" : `these ${media.length} slides`;
-    if (!confirm(`Post ${what} to @${username} on Instagram now, with the selected caption${song && kind === "video" ? " and your song" : ""}? It goes live straight away.`)) return;
+    const withSong = !igSong && song && kind === "video";
+    if (!confirm(`Post ${what} to @${username} on Instagram now, with the selected caption${withSong ? " and your song" : igSong ? ", WITHOUT the Instagram song" : ""}? It goes live straight away.`)) return;
     setBusy(true); setErr(null);
     try {
       let files: File[];
       if (kind === "video") {
         setMsg("Preparing the video…");
-        const blob = song ? await mixSong(media[0]!, song, songStart, setMsg) : await (await fetch(media[0]!)).blob();
+        const blob = song && !igSong ? await mixSong(media[0]!, song, songStart, setMsg) : await (await fetch(media[0]!)).blob();
         files = [new File([blob], "post.mp4", { type: "video/mp4" })];
       } else {
         setMsg("Resizing slides to 4:5 for Instagram…");
@@ -180,18 +182,50 @@ export function PublishPanel({ id, folder, username, kind, media, song, songStar
       }
       setMsg("Uploading…");
       const paths = await uploadFiles(files, `${folder}/ig`, (d) => setMsg(`Uploading ${d}/${files.length}…`));
-      setMsg("Sending to Instagram…");
-      const r = await publishStart(id, paths);
+      let r;
+      if (kind === "video") {
+        setMsg("Sending the video to Instagram…");
+        r = await publishCreate(id, { video: paths[0]! });
+      } else {
+        const children: string[] = [];
+        for (const [i, p] of paths.entries()) {
+          setMsg(`Sending slide ${i + 1}/${paths.length} to Instagram…`);
+          const c = await publishSlide(id, p);
+          if (!c.child) throw new Error(c.error ?? "Instagram did not accept a slide");
+          children.push(c.child);
+        }
+        setMsg("Creating the carousel…");
+        r = await publishCreate(id, { children });
+      }
       if (r.status === "error") throw new Error(r.error);
-      if (r.status === "published") { setLink(r.permalink ?? null); setMsg("Posted."); return; }
       await poll();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e)); setMsg(null);
+      const m = e instanceof Error ? e.message : String(e);
+      setErr(/unexpected response/i.test(m) ? "The server didn't answer in time. Nothing was posted unless Instagram shows it; press Post again." : m); setMsg(null);
     } finally { setBusy(false); }
   }
 
   if (status === "published" || link) {
     return <div className="pub done"><b>Posted to @{username}.</b>{link && <a className="btn" href={link} target="_blank" rel="noopener noreferrer">View on Instagram ↗</a>}</div>;
+  }
+  if (igSong) {
+    const name = `${igSong.title} ${igSong.artist}`;
+    return (
+      <div className="pub">
+        <b>Post in the Instagram app with &ldquo;{igSong.title}&rdquo;</b>
+        <ol className="app-steps">
+          <li>Save the {kind === "video" ? "video" : `${media.length} slides`} (buttons below).</li>
+          <li>Instagram → <b>+</b> → Post → pick {kind === "video" ? "the video" : "all slides in order"}.</li>
+          <li>Tap <b>Add music</b> → search <button type="button" className="linkish strong" onClick={() => navigator.clipboard.writeText(name)}>{name} (copy)</button>.</li>
+          <li>Paste the caption (Copy caption below) → Share.</li>
+        </ol>
+        <small className="muted">The planner marks it Live on the next sync, or tap Live below.</small>
+        <details><summary className="muted sm">Or post from here without the song</summary>
+          <button type="button" className="btn sm" disabled={!ready || busy} onClick={go}>{busy && <span className="spinner" aria-hidden />}{busy ? "Posting…" : `Post to @${username} now (no music)`}</button>
+          {msg && <small className="muted">{msg}</small>}{err && <small className="err">{err}</small>}
+        </details>
+      </div>
+    );
   }
   return (
     <div className="pub">
