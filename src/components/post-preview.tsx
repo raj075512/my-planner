@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { publishCheck, publishStart, saveSong, setAiLabel } from "@/app/actions";
+import { publishCheck, publishCreate, publishSlide, saveSong, setAiLabel } from "@/app/actions";
 import { uploadFiles, UploadButton } from "./upload";
 import { IMusic, IPlay } from "./icons";
 
@@ -182,13 +182,26 @@ export function PublishPanel({ id, folder, username, kind, media, song, songStar
       }
       setMsg("Uploading…");
       const paths = await uploadFiles(files, `${folder}/ig`, (d) => setMsg(`Uploading ${d}/${files.length}…`));
-      setMsg("Sending to Instagram…");
-      const r = await publishStart(id, paths);
+      let r;
+      if (kind === "video") {
+        setMsg("Sending the video to Instagram…");
+        r = await publishCreate(id, { video: paths[0]! });
+      } else {
+        const children: string[] = [];
+        for (const [i, p] of paths.entries()) {
+          setMsg(`Sending slide ${i + 1}/${paths.length} to Instagram…`);
+          const c = await publishSlide(id, p);
+          if (!c.child) throw new Error(c.error ?? "Instagram did not accept a slide");
+          children.push(c.child);
+        }
+        setMsg("Creating the carousel…");
+        r = await publishCreate(id, { children });
+      }
       if (r.status === "error") throw new Error(r.error);
-      if (r.status === "published") { setLink(r.permalink ?? null); setMsg("Posted."); return; }
       await poll();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e)); setMsg(null);
+      const m = e instanceof Error ? e.message : String(e);
+      setErr(/unexpected response/i.test(m) ? "The server didn't answer in time. Nothing was posted unless Instagram shows it; press Post again." : m); setMsg(null);
     } finally { setBusy(false); }
   }
 

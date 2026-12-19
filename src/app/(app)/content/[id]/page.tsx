@@ -15,6 +15,9 @@ import { TrendingSongs } from "@/components/trending-songs";
 import type { TrendingSong } from "@/lib/types";
 import { deleteItem } from "@/app/actions";
 
+// Server actions run in this page's function: give Instagram calls room (Netlify's default is 10 s).
+export const maxDuration = 26;
+
 export default async function ContentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const { supabase, lang } = await base(sp);
