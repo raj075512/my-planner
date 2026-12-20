@@ -4,7 +4,7 @@ import { addDays, fmtDay, fmtTime, fmtWeekday, TZ } from "@/lib/time";
 import { TYPE_ONE, type PostType } from "@/lib/types";
 import { accountLabel, topicOf } from "@/lib/lang";
 import { qs } from "@/lib/data";
-import { CaptionBox, DeletePost, MakeOne, ReplacePost, ThumbVideo } from "./client";
+import { Copy, DeletePost, MakeOne, ReplacePost, ThumbVideo } from "./client";
 import { ICheck, IDownload } from "./icons";
 
 const VIDEO = /\.(mp4|mov|m4v|webm)$/i;
@@ -101,19 +101,19 @@ function MiniCard({ c, type, lang, urls, caption, spares, what }: { c: Card; typ
           {c.state === "queued" && it?.stage === "scheduled" && <span className="badge s-scheduled">Scheduled</span>}
         </div>
         {it ? <Link className="mtitle" href={href}>{topicOf(it.title)}</Link> : <p className="mtitle">{c.posted?.title}</p>}
-        {c.state === "posted" ? (
-          c.posted?.link ? <a className="muted sm" href={c.posted.link} target="_blank" rel="noopener noreferrer">See on Instagram ↗</a> : null
-        ) : it ? (
-          <>
-            <CaptionBox text={caption} />
-            <div className="mact">
-              {media.length > 0 && <a className="btn primary sm" href={`/api/download/${it.id}`} title={isVideo || media.length === 1 ? "Download" : `Download all ${media.length} slides (zip)`}><IDownload size={14} /> Download</a>}
-              <ReplacePost id={it.id} what={what} />
-              <DeletePost id={it.id} what={what} />
-            </div>
-          </>
-        ) : null}
+        {c.state !== "posted" && it && <p className="mcap" title={caption}>{caption || <span className="muted">No caption yet</span>}</p>}
       </div>
+      {c.state === "posted" ? (
+        c.posted?.link ? <div className="mact"><a className="muted sm" href={c.posted.link} target="_blank" rel="noopener noreferrer">See on Instagram ↗</a></div> : null
+      ) : it ? (
+        <div className="mact">
+          {media.length > 0 && <a className="btn primary sm" href={`/api/download/${it.id}`} title={isVideo || media.length === 1 ? `Download the ${what}` : `Download all ${media.length} slides (zip)`}><IDownload size={14} /> Download</a>}
+          {caption && <a className="btn sm" href={`/api/download/${it.id}?caption=1`} title="Download the caption (.txt)"><IDownload size={14} /> Caption</a>}
+          {caption && <Copy text={caption} compact />}
+          <ReplacePost id={it.id} what={what} compact />
+          <DeletePost id={it.id} what={what} />
+        </div>
+      ) : null}
     </li>
   );
 }
