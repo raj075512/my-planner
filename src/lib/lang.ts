@@ -16,13 +16,23 @@ export function accountLabel(username: string, lang: string) {
   return `${langName(lang)} (${code.toUpperCase()})`;
 }
 
-/** Name for a saved file: day-time-type-language, e.g. 2026-12-21-1830-slideshow-english.mp4 (slides add -slide-01). */
-export function saveName(when: Date, tz: string, type: string, lang: string, ext: string, slide?: number) {
+/** The post's own name: the part of the title after "·" (titles start with the language and type). */
+export const topicOf = (title: string) => (title.includes("·") ? title.split("·").slice(1).join("·") : title).trim();
+
+const slug = (t: string, max = 48) =>
+  t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/, "");
+
+/**
+ * Download name: time-date-name-type-language, e.g. 1930-IST_2026-12-21_burger-night-with-friends_reel_German-DE.mp4
+ * (slides add _slide-01). Time and date are India time, the clock you schedule on.
+ */
+export function fileName(o: { when: Date; title: string; type: string; username: string; lang: string; ext: string; slide?: number }) {
   const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-      .formatToParts(when).map((x) => [x.type, x.value]),
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(o.when).map((x) => [x.type, x.value]),
   );
-  const name = langName(lang).toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  const part = slide ? `-slide-${String(slide).padStart(2, "0")}` : "";
-  return `${p.year}-${p.month}-${p.day}-${p.hour}${p.minute}-${type}-${name}${part}.${ext}`;
+  const name = slug(topicOf(o.title)) || "post";
+  const lang = accountLabel(o.username, o.lang).replace(/[()]/g, "").replace(/\s+/g, "-");
+  const part = o.slide ? `_slide-${String(o.slide).padStart(2, "0")}` : "";
+  return `${p.hour}${p.minute}-IST_${p.year}-${p.month}-${p.day}_${name}_${o.type}_${lang}${part}.${o.ext}`;
 }
