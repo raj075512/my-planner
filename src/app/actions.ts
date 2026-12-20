@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
-import { syncAccount } from "@/lib/instagram";
+import { syncAccount, checkPosted } from "@/lib/instagram";
 import { containerStatus, contextFor, createCarousel, createChild, createReel, publishContainer } from "@/lib/publish";
-import { POST_TYPES, STAGES, type PostType, type Stage } from "@/lib/types";
+import { POST_TYPES, STAGES, TYPE_ONE, type PostType, type Stage } from "@/lib/types";
+import { accountLabel } from "@/lib/lang";
 
 const done = () => revalidatePath("/", "layout");
 
@@ -83,15 +84,81 @@ export async function createItem(input: { account_id: string; post_type: PostTyp
   return data.id as string;
 }
 
+type Sb = Awaited<ReturnType<typeof requireOwner>>["supabase"];
+
+/** Deletes a post and every file it has: media, cover, song, hook videos and the Instagram-ready copies in <account>/<id>/. */
+async function removePost(supabase: Sb, id: string) {
+  const { data: it } = await supabase.from("content_items").select("account_id, media_paths, cover_path, song_path").eq("id", id).maybeSingle();
+  if (!it) return null;
+  const { data: opts } = await supabase.from("content_options").select("media_path").eq("content_id", id);
+  const files = new Set([...(it.media_paths ?? []), it.cover_path, it.song_path, ...(opts ?? []).map((o) => o.media_path)].filter(Boolean) as string[]);
+  const bucket = supabase.storage.from("content");
+  const walk = async (dir: string, depth: number): Promise<void> => {
+    const { data } = await bucket.list(dir, { limit: 1000 });
+    for (const f of data ?? []) {
+      if (f.id) files.add(`${dir}/${f.name}`);          // a file
+      else if (depth < 2) await walk(`${dir}/${f.name}`, depth + 1); // a folder (ig/, hooks/)
+    }
+  };
+  await walk(`${it.account_id}/${id}`, 0);
+  // Keep any file another post still uses (e.g. a slideshow whose cover is its carousel's first slide).
+  const all = [...files];
+  const none = { data: [] as never[] };
+  const [{ data: m }, { data: c }, { data: s }, { data: o }] = !all.length ? [none, none, none, none] : await Promise.all([
+    supabase.from("content_items").select("media_paths").neq("id", id).overlaps("media_paths", all),
+    supabase.from("content_items").select("cover_path").neq("id", id).in("cover_path", all),
+    supabase.from("content_items").select("song_path").neq("id", id).in("song_path", all),
+    supabase.from("content_options").select("media_path").neq("content_id", id).in("media_path", all),
+  ]);
+  const shared = new Set([...(m ?? []).flatMap((r) => r.media_paths ?? []), ...(c ?? []).map((r) => r.cover_path), ...(s ?? []).map((r) => r.song_path), ...(o ?? []).map((r) => r.media_path)]);
+  const list = all.filter((f) => !shared.has(f));
+  for (let i = 0; i < list.length; i += 100) await bucket.remove(list.slice(i, i + 100));
+  const { error } = await supabase.from("content_items").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  return it.account_id as string;
+}
+
 export async function deleteItem(id: string) {
   const { supabase } = await requireOwner();
-  const { data } = await supabase.from("content_items").select("media_paths, cover_path").eq("id", id).single();
-  const { data: opts } = await supabase.from("content_options").select("media_path").eq("content_id", id);
-  const files = [...(data?.media_paths ?? []), data?.cover_path, ...(opts ?? []).map((o) => o.media_path)].filter(Boolean) as string[];
-  if (files.length) await supabase.storage.from("content").remove(files);
-  await supabase.from("content_items").delete().eq("id", id);
+  const accountId = await removePost(supabase, id);
   done();
-  redirect("/library");
+  redirect(accountId ? `/planner?account=${accountId}` : "/planner");
+}
+
+/** Delete from the planner list: stays on the page. */
+export async function deletePost(id: string) {
+  const { supabase } = await requireOwner();
+  await removePost(supabase, id);
+  done();
+}
+
+/**
+ * "Make one": puts a new post of this type in the queue. The daily run keeps one spare per account and type,
+ * so this is instant while a spare is there; otherwise it leaves a request that the next daily run makes first.
+ */
+export async function makeOne(accountId: string, postType: PostType): Promise<{ made: "spare" | "requested"; title: string }> {
+  if (!POST_TYPES.includes(postType)) throw new Error("bad type");
+  const { supabase } = await requireOwner();
+  const { data: last } = await supabase.from("content_items").select("queue_position").eq("account_id", accountId)
+    .eq("post_type", postType).order("queue_position", { ascending: false }).limit(1).maybeSingle();
+  const pos = (last?.queue_position ?? 0) + 1;
+  const { data: spare } = await supabase.from("content_items").select("id, title").eq("account_id", accountId)
+    .eq("post_type", postType).eq("stage", "spare").order("created_at").limit(1).maybeSingle();
+  if (spare) {
+    const { error } = await supabase.from("content_items").update({ stage: "ready", queue_position: pos }).eq("id", spare.id).eq("stage", "spare");
+    if (error) throw new Error(error.message);
+    done();
+    return { made: "spare", title: spare.title as string };
+  }
+  const { data: acc } = await supabase.from("accounts").select("username, language").eq("id", accountId).single();
+  const title = `${accountLabel(acc?.username ?? "", acc?.language ?? "en")} ${TYPE_ONE[postType].toLowerCase()} · being made`;
+  const { error } = await supabase.from("content_items").insert({
+    account_id: accountId, post_type: postType, stage: "requested", title, queue_position: pos,
+    notes: `[make-request ${new Date().toISOString()}] Asked for with Make one. The next daily run makes it and puts it in the queue.`,
+  });
+  if (error) throw new Error(error.message);
+  done();
+  return { made: "requested", title };
 }
 
 /** Swap queue position with the neighbour (same account and type). */
@@ -141,6 +208,14 @@ export async function saveSlots(accountId: string, type: PostType, times: string
   await supabase.from("schedule_slots").delete().eq("account_id", accountId).eq("post_type", type);
   if (clean.length) await supabase.from("schedule_slots").insert(clean.map((t) => ({ account_id: accountId, post_type: type, time_of_day: t })));
   done();
+}
+
+/** "Check Instagram now" on the planner: tick Live whatever this account has posted. */
+export async function checkPostedNow(accountId: string) {
+  await requireOwner();
+  const r = await checkPosted(admin(), accountId).catch((e) => ({ ticked: 0, skipped: e instanceof Error ? e.message : String(e) }));
+  done();
+  return r;
 }
 
 export async function syncNow(accountId: string) {

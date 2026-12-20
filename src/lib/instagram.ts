@@ -42,6 +42,37 @@ export function classify(text: string) {
   return { sentiment, needs_reply: ASK.test(text.trim()) || sentiment === "negative" };
 }
 
+/** First 60 characters of a caption, whitespace collapsed, so a caption pasted into Instagram matches the planner's. */
+export const capKey = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, 60).toLowerCase();
+
+/**
+ * Quick check (every 15 minutes): read the account's latest posts and tick Live every planner item whose
+ * caption (or Instagram id) matches. No insights or comments, so it stays fast and light on the API.
+ */
+export async function checkPosted(sb: SupabaseClient, accountId: string) {
+  const { data: acc } = await sb.from("accounts").select("id, ig_user_id, username").eq("id", accountId).single();
+  const token = acc ? tokenFor(acc.username) : null;
+  if (!acc?.ig_user_id || !token) return { ticked: 0, skipped: "no Instagram user ID or token" };
+  const media = await call(token, `${acc.ig_user_id}/media`, { fields: "id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp", limit: "15" });
+  const { data: items } = await sb.from("content_items").select("id, post_type, selected_caption, ig_media_id, stage").eq("account_id", accountId).neq("stage", "live");
+  const ids = (items ?? []).map((i) => i.id);
+  const { data: caps } = ids.length ? await sb.from("content_options").select("content_id, idx, body").eq("kind", "caption").in("content_id", ids) : { data: [] };
+  const keyOf = (id: string, idx: number | null) => capKey(caps?.find((c) => c.content_id === id && c.idx === (idx ?? 1))?.body);
+  const ticked: string[] = [];
+  for (const m of media.data ?? []) {
+    const head = capKey(m.caption);
+    const match = (items ?? []).find((it) => !ticked.includes(it.id) && (it.ig_media_id === m.id || (head && keyOf(it.id, it.selected_caption) === head)));
+    if (!match) continue;
+    await sb.from("ig_media").upsert({
+      id: m.id, account_id: accountId, post_type: match.post_type, media_type: m.media_type, media_product_type: m.media_product_type,
+      caption: m.caption, permalink: m.permalink, thumbnail_url: m.thumbnail_url ?? m.media_url, posted_at: m.timestamp, content_id: match.id, updated_at: new Date().toISOString(),
+    });
+    await sb.from("content_items").update({ ig_media_id: m.id, permalink: m.permalink, posted_at: m.timestamp, stage: "live" }).eq("id", match.id);
+    ticked.push(match.id);
+  }
+  return { ticked: ticked.length };
+}
+
 /** Pull the last 30 days of posts, their insights and comments, plus daily account reach. */
 export async function syncAccount(sb: SupabaseClient, accountId: string) {
   const { data: acc } = await sb.from("accounts").select("id, ig_user_id, username").eq("id", accountId).single();
@@ -78,12 +109,12 @@ export async function syncAccount(sb: SupabaseClient, accountId: string) {
 
     const { data: items } = await sb.from("content_items").select("id, post_type, selected_caption, ig_media_id").eq("account_id", accountId);
     const { data: caps } = await sb.from("content_options").select("content_id, idx, body").eq("kind", "caption");
-    const capOf = (id: string, idx: number | null) => caps?.find((c) => c.content_id === id && c.idx === (idx ?? 1))?.body ?? "";
+    const capOf = (id: string, idx: number | null) => capKey(caps?.find((c) => c.content_id === id && c.idx === (idx ?? 1))?.body);
 
     let posts = 0, comments = 0;
     for (const m of recent) {
-      const head = (m.caption ?? "").slice(0, 60).trim();
-      const match = items?.find((it) => it.ig_media_id === m.id) ?? (head ? items?.find((it) => capOf(it.id, it.selected_caption).slice(0, 60).trim() === head) : undefined);
+      const head = capKey(m.caption);
+      const match = items?.find((it) => it.ig_media_id === m.id) ?? (head ? items?.find((it) => capOf(it.id, it.selected_caption) === head) : undefined);
       await sb.from("ig_media").upsert({
         id: m.id, account_id: accountId, post_type: match?.post_type ?? typeOf(m), media_type: m.media_type,
         media_product_type: m.media_product_type, caption: m.caption, permalink: m.permalink,

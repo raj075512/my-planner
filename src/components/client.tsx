@@ -1,8 +1,8 @@
 "use client";
 import { useState, useTransition } from "react";
-import { chooseOption, markScheduled, moveItem, setSong, setStage, syncNow, setReplied } from "@/app/actions";
-import type { Stage } from "@/lib/types";
-import { ICheck, ICopy, IDown, IMusic, ICal, ILive, IUp, IRefresh } from "./icons";
+import { checkPostedNow, chooseOption, deletePost, makeOne, markScheduled, moveItem, setSong, setStage, syncNow, setReplied } from "@/app/actions";
+import { TYPE_ONE, type PostType, type Stage } from "@/lib/types";
+import { ICheck, ICopy, IDown, IMusic, ICal, ILive, IUp, IRefresh, ISpark, ITrash } from "./icons";
 
 export function useAct() {
   const [pending, start] = useTransition();
@@ -47,11 +47,46 @@ export function Move({ id }: { id: string }) {
   );
 }
 
+/** Trash button on a planner row: asks first, then deletes the post and its files. */
+export function DeletePost({ id, what, cancel = false }: { id: string; what: string; cancel?: boolean }) {
+  const { pending, run } = useAct();
+  const ask = cancel ? `Cancel this ${what}? It won't be made.` : `Delete this ${what}? It's removed from the planner with all its files. This can't be undone.`;
+  return (
+    <button type="button" className={`icon-btn del ${pending ? "busy" : ""}`} aria-label={cancel ? `Cancel this ${what}` : `Delete this ${what}`} title={cancel ? "Cancel" : "Delete"}
+      disabled={pending} onClick={() => { if (confirm(ask)) run(() => deletePost(id)); }}>
+      {pending ? <span className="spinner" aria-hidden /> : <ITrash size={16} />}
+    </button>
+  );
+}
+
+/** Make one: takes this account's spare post of that type (instant) or asks the next daily run for one. */
+export function MakeOne({ accountId, type, spares, label }: { accountId: string; type: PostType; spares: number; label?: string }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const what = TYPE_ONE[type].toLowerCase();
+  return (
+    <span className="make-one">
+      <button type="button" className="btn sm" disabled={pending} title={spares ? `A ready ${what} goes into the queue now` : `The next daily run makes it (about 11:00 IST)`}
+        onClick={() => start(async () => {
+          try {
+            const r = await makeOne(accountId, type);
+            setMsg(r.made === "spare" ? `Added: ${r.title}` : `Asked for: the next daily run makes it`);
+          } catch (e) { setMsg(e instanceof Error ? e.message : "Could not make one"); }
+        })}>
+        {pending ? <span className="spinner" aria-hidden /> : <ISpark size={15} />} {label ?? `Make a ${what}`}
+      </button>
+      {msg && <small className="muted" role="status">{msg}</small>}
+    </span>
+  );
+}
+
 export function StageSelect({ id, stage }: { id: string; stage: Stage }) {
   const { pending, run } = useAct();
+  const list: string[] = ["idea", "script", "production", "ready", "scheduled", "live"];
+  if (!list.includes(stage)) list.push(stage); // spare / requested are set by the app
   return (
     <select className="sel" disabled={pending} value={stage} onChange={(e) => run(() => setStage(id, e.target.value as Stage))}>
-      {["idea", "script", "production", "ready", "scheduled", "live"].map((s) => <option key={s} value={s}>{s[0]!.toUpperCase() + s.slice(1)}</option>)}
+      {list.map((s) => <option key={s} value={s} disabled={s === "spare" || s === "requested"}>{s[0]!.toUpperCase() + s.slice(1)}</option>)}
     </select>
   );
 }
@@ -85,5 +120,20 @@ export function RepliedToggle({ id, replied }: { id: string; replied: boolean })
     <button type="button" className={`chip ${replied ? "on" : ""} ${pending ? "busy" : ""}`} onClick={() => run(() => setReplied(id, !replied))}>
       <ICheck size={14} /> {replied ? "Replied" : "Mark replied"}
     </button>
+  );
+}
+
+/** Reads the account's latest Instagram posts now and ticks the matching planner items Live. */
+export function CheckPosted({ accountId }: { accountId: string }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <span className="row">
+      <button type="button" className="btn sm" disabled={pending} onClick={() => start(async () => {
+        const r = await checkPostedNow(accountId);
+        setMsg("skipped" in r && r.skipped ? r.skipped : r.ticked ? `Ticked ${r.ticked} as posted` : "Nothing new posted");
+      })}><IRefresh size={15} /> {pending ? "Checking…" : "Check Instagram now"}</button>
+      {msg && <small className="muted">{msg}</small>}
+    </span>
   );
 }

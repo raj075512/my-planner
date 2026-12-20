@@ -14,6 +14,7 @@ import { PostPreview, PublishPanel, SongPicker } from "@/components/post-preview
 import { TrendingSongs } from "@/components/trending-songs";
 import type { TrendingSong } from "@/lib/types";
 import { deleteItem } from "@/app/actions";
+import { saveName } from "@/lib/lang";
 
 // Server actions run in this page's function: give Instagram calls room (Netlify's default is 10 s).
 export const maxDuration = 26;
@@ -44,6 +45,14 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
 
   const { slots, items } = await loadPlan(supabase, it.account_id);
   const slot = planSlots(slots.filter((s) => s.post_type === it.post_type), items.filter((x) => x.post_type === it.post_type), 30, new Date(), tz).find((p) => p.item?.id === it.id);
+  // Saved files are named day-time-type-language (the planned slot, else the scheduled or posted time, else now).
+  const when = slot?.when ?? new Date(it.scheduled_for ?? it.posted_at ?? Date.now());
+  const saveUrl = (u: string, path: string, i: number) => {
+    const ext = (path.split(".").pop() || (isVideo ? "mp4" : "jpg")).toLowerCase();
+    const url = new URL(u, "http://local");
+    url.searchParams.set("download", saveName(when, tz, it.post_type, acc?.language ?? "en", ext, isVideo ? undefined : i + 1));
+    return u.startsWith("http") ? url.toString() : url.pathname + url.search;
+  };
   const ready = Boolean(hook && cap && media.length);
   const folder = `${it.account_id}/${it.id}`;
 
@@ -53,6 +62,7 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
         <StageSelect id={it.id} stage={it.stage} />
         {it.stage !== "live" && <Move id={it.id} />}
         <Link className="btn" href={`/planner${qs(cur, {})}`}>Planner <IArrow size={16} /></Link>
+        <DeleteButton action={deleteItem.bind(null, it.id)} label={`Delete this ${TYPE_ONE[it.post_type].toLowerCase()}`} />
       </Head>
 
       <div className="content-grid">
@@ -66,7 +76,7 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
           {hook && <p className="ready-hook"><small className="muted">Hook {hook.idx}{hook.media_path ? " · its own video" : ""}</small>{hook.body}</p>}
           {cap && <pre className="ready-cap">{cap.body}</pre>}
           <div className="actions">
-            {(dl ?? []).map((d, i) => d.signedUrl && <a key={i} className="btn primary" href={d.signedUrl}><IDownload size={18} /> {isVideo ? "Save video" : `Slide ${i + 1}`}</a>)}
+            {(dl ?? []).map((d, i) => d.signedUrl && <a key={i} className="btn primary" href={saveUrl(d.signedUrl, media[i] ?? "", i)}><IDownload size={18} /> {isVideo ? "Save video" : `Slide ${i + 1}`}</a>)}
             {cap && <Copy text={cap.body} />}
             <a className="btn" href="instagram://camera"><IExternal size={18} /> Instagram</a>
           </div>

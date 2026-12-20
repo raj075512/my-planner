@@ -62,7 +62,7 @@ export function Thumb({ url, type, label }: { url?: string | null; type: PostTyp
   const Icon = TYPE_ICON[type];
   return (
     <div className="thumb">
-      {url ? (type === "reel"
+      {url ? (type === "reel" || /\.(mp4|mov|m4v|webm)([?#]|$)/i.test(url)
         ? <video src={`${url}#t=0.5`} muted playsInline preload="metadata" />
         : <img src={url} alt="" loading="lazy" />)
         : <span className="thumb-ph"><Icon size={26} /></span>}
