@@ -46,8 +46,8 @@ function parseSeed() {
 
 // Same six accounts as the real database (migration "language_accounts").
 const LANG_ACCOUNTS: [string, string, string][] = [
-  ["pocketcalorie.uk", "en", "Europe/London"], ["pocketcalorie.es", "es", "Europe/Madrid"], ["pocketcalorie.fr", "fr", "Europe/Paris"],
-  ["pocketcalorie.de", "de", "Europe/Berlin"], ["pocketcalorie.jp", "ja", "Asia/Tokyo"], ["pocketcalorie.br", "pt", "America/Sao_Paulo"],
+  ["pocketcalorie.uk", "en", "Asia/Kolkata"], ["pocketcalorie.es", "es", "Asia/Kolkata"], ["pocketcalorie.fr", "fr", "Asia/Kolkata"],
+  ["pocketcalorie.de", "de", "Asia/Kolkata"], ["pocketcalorie.jp", "ja", "Asia/Kolkata"], ["pocketcalorie.br", "pt", "Asia/Kolkata"],
 ];
 const DEFAULT_SLOTS = [["reel", "07:00:00"], ["reel", "15:00:00"], ["reel", "23:00:00"], ["carousel", "11:00:00"], ["carousel", "19:00:00"], ["slideshow", "13:00:00"], ["slideshow", "21:00:00"]];
 

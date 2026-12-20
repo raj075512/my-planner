@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { checkPostedNow, chooseOption, deletePost, makeOne, markScheduled, moveItem, replacePost, saveCaption, setStage, syncNow, setReplied } from "@/app/actions";
 import { TYPE_ONE, type PostType, type Stage } from "@/lib/types";
-import { ICheck, ICopy, IDown, ICal, ILive, IUp, IRefresh, ISpark, ITrash } from "./icons";
+import { ICheck, ICopy, IDown, ICal, ILive, IPlay, IUp, IRefresh, ISpark, ITrash } from "./icons";
 
 export function useAct() {
   const [pending, start] = useTransition();
@@ -43,6 +43,19 @@ export function Move({ id }: { id: string }) {
       <button type="button" aria-label="Move earlier" onClick={() => run(() => moveItem(id, -1))}><IUp size={16} /></button>
       <button type="button" aria-label="Move later" onClick={() => run(() => moveItem(id, 1))}><IDown size={16} /></button>
     </span>
+  );
+}
+
+/** Small reel preview on a board card: tap to play or pause (silent; you add the sound in Instagram). */
+export function ThumbVideo({ src, poster }: { src: string; poster?: string }) {
+  const [playing, setPlaying] = useState(false);
+  return (
+    <button type="button" className="mthumb v" aria-label={playing ? "Pause preview" : "Play preview"}
+      onClick={(e) => { const v = e.currentTarget.querySelector("video"); if (!v) return; if (v.paused) v.play().catch(() => {}); else v.pause(); }}>
+      <video src={poster ? src : `${src}#t=0.5`} poster={poster} muted playsInline loop preload={poster ? "none" : "metadata"}
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+      {!playing && <span className="mplay" aria-hidden><IPlay size={20} /></span>}
+    </button>
   );
 }
 

@@ -32,7 +32,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <div className="page">
-      <Head title="Posting board" sub={`Every ${what} slot for ${lang ? label(shown[0]!) : `all ${shown.length} languages`}, in India time. Download it, copy the caption, add your own sound in Instagram.`} />
+      <Head title="Posting board" sub={`Every ${what} slot for ${lang ? label(shown[0]!) : `all ${shown.length} languages`}, one column per posting time in India time (IST). Download it, copy the caption, add your own sound in Instagram.`} />
       <TypeTabs type={type} href={(t) => `/dashboard${qs(cur, { type: t, days: dq })}`} />
       <div className="filters">
         <Link className={`chip ${!lang ? "on" : ""}`} href={`/dashboard${qs({ type }, { days: dq })}`}>All languages</Link>
