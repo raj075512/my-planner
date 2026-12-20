@@ -1,8 +1,8 @@
 "use client";
 import { useState, useTransition } from "react";
-import { checkPostedNow, chooseOption, deletePost, makeOne, markScheduled, moveItem, setSong, setStage, syncNow, setReplied } from "@/app/actions";
+import { checkPostedNow, chooseOption, deletePost, makeOne, markScheduled, moveItem, replacePost, saveCaption, setStage, syncNow, setReplied } from "@/app/actions";
 import { TYPE_ONE, type PostType, type Stage } from "@/lib/types";
-import { ICheck, ICopy, IDown, IMusic, ICal, ILive, IUp, IRefresh, ISpark, ITrash } from "./icons";
+import { ICheck, ICopy, IDown, ICal, ILive, IUp, IRefresh, ISpark, ITrash } from "./icons";
 
 export function useAct() {
   const [pending, start] = useTransition();
@@ -23,14 +23,13 @@ export function Copy({ text, label = "Copy caption" }: { text: string; label?: s
   );
 }
 
-/** ♫ Song → 📅 Scheduled → ● Live, tap again to undo. */
-export function Steps({ id, stage, song, slotIso }: { id: string; stage: Stage; song: boolean; slotIso?: string | null }) {
+/** 📅 Scheduled → ● Live, tap again to undo. (No song step: you add the sound yourself in Instagram.) */
+export function Steps({ id, stage, slotIso }: { id: string; stage: Stage; song?: boolean; slotIso?: string | null }) {
   const { pending, run } = useAct();
   const sched = stage === "scheduled" || stage === "live";
   const live = stage === "live";
   return (
     <div className={`steps ${pending ? "busy" : ""}`}>
-      <button type="button" className={`chip ${song ? "on" : ""}`} onClick={() => run(() => setSong(id, !song))}><IMusic size={15} /> Song</button>
       <button type="button" className={`chip ${sched ? "on" : ""}`} onClick={() => run(() => sched ? setStage(id, "ready") : markScheduled(id, slotIso ?? null))}><ICal size={15} /> Scheduled</button>
       <button type="button" className={`chip ${live ? "on live" : ""}`} onClick={() => run(() => setStage(id, live ? "scheduled" : "live"))}><ILive size={15} /> Live</button>
     </div>
@@ -77,6 +76,54 @@ export function MakeOne({ accountId, type, spares, label }: { accountId: string;
       </button>
       {msg && <small className="muted" role="status">{msg}</small>}
     </span>
+  );
+}
+
+/** Make new on a post: a new one takes this slot (straight away when a spare is ready), and this one is deleted. */
+export function ReplacePost({ id, what }: { id: string; what: string }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <span className="make-one">
+      <button type="button" className="btn sm" disabled={pending} title={`Swap this ${what} for a new one`}
+        onClick={() => {
+          if (!confirm(`Make a new ${what} for this slot? This one is deleted with its files.`)) return;
+          start(async () => {
+            try {
+              const r = await replacePost(id);
+              setMsg(r.made === "spare" ? "New one added" : "Asked for: the next daily run makes it");
+            } catch (e) { setMsg(e instanceof Error ? e.message : "Could not make a new one"); }
+          });
+        }}>
+        {pending ? <span className="spinner" aria-hidden /> : <ISpark size={15} />} Make new
+      </button>
+      {msg && <small className="muted" role="status">{msg}</small>}
+    </span>
+  );
+}
+
+/** The post's one caption: a few lines, tap to read all, one tap to copy. */
+export function CaptionBox({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  if (!text) return <p className="muted sm">No caption yet.</p>;
+  return (
+    <div className="capbox">
+      <p className={open ? "" : "clamp"} onClick={() => setOpen(!open)}>{text}</p>
+      <Copy text={text} />
+    </div>
+  );
+}
+
+/** Edit the one caption on the post page. */
+export function CaptionEditor({ id, text }: { id: string; text: string }) {
+  const [v, setV] = useState(text);
+  const [saved, setSaved] = useState(false);
+  const [pending, start] = useTransition();
+  return (
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); start(async () => { await saveCaption(id, v); setSaved(true); setTimeout(() => setSaved(false), 1500); }); }}>
+      <textarea rows={8} value={v} maxLength={2200} onChange={(e) => setV(e.target.value)} aria-label="Caption" />
+      <div className="row"><button className="btn primary" disabled={pending || v === text}>{pending && <span className="spinner" aria-hidden />}{pending ? "Saving…" : saved ? "Saved" : "Save caption"}</button><Copy text={v} /></div>
+    </form>
   );
 }
 

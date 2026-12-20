@@ -72,9 +72,8 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
       <details className="howto card">
         <summary>How to post one (about a minute)</summary>
         <ol>
-          <li>Open the item and check the hook and caption you picked.</li>
-          <li><b>Save video</b> (or the slides) to your phone and <b>Copy caption</b>.</li>
-          <li>Instagram → + → pick the media → add a song from Instagram&apos;s library → tick <b>Song</b>.</li>
+          <li>On the Dashboard, press <b>Download</b> (the file is named time-date-name-type-language) and <b>Copy caption</b>.</li>
+          <li>Instagram → + → pick the media → add your own sound in Instagram.</li>
           <li>Paste the caption → Advanced settings → <b>Schedule</b> for the slot time → tick <b>Scheduled</b>.</li>
           <li>Once it&apos;s live, the planner sees it within 15 minutes, ticks it and moves it to <b>Posted</b> (or tick <b>Live</b> yourself).</li>
         </ol>
@@ -118,7 +117,7 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
                       <Link href={`/content/${it.id}${qs(cur, { type: it.post_type })}`}><Thumb type={it.post_type} url={urls[it.cover_path ?? ""] ?? urls[it.media_paths[0] ?? ""]} /></Link>
                       <div className="grow">
                         <div className="row"><Link className="ttl grow" href={`/content/${it.id}${qs(cur, { type: it.post_type })}`}>{it.title}{it.id === firstOpen && <em> · do this next</em>}</Link>{it.stage !== "scheduled" && <Move id={it.id} />}<DeletePost id={it.id} what={TYPE_ONE[it.post_type].toLowerCase()} /></div>
-                        <Steps id={it.id} stage={it.stage} song={it.song_added} slotIso={p.when.toISOString()} />
+                        <Steps id={it.id} stage={it.stage} slotIso={p.when.toISOString()} />
                         {cap && <div className="row"><Copy text={cap.body} /></div>}
                       </div>
                     </div>
