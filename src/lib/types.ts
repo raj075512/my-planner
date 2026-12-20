@@ -3,7 +3,8 @@ export const POST_TYPES: PostType[] = ["reel", "carousel", "slideshow"];
 export const TYPE_LABEL: Record<PostType, string> = { reel: "Reels", carousel: "Carousels", slideshow: "Slideshows" };
 export const TYPE_ONE: Record<PostType, string> = { reel: "Reel", carousel: "Carousel", slideshow: "Slideshow" };
 
-export type Stage = "idea" | "script" | "production" | "ready" | "scheduled" | "live";
+export type Stage = "idea" | "script" | "production" | "ready" | "scheduled" | "live" | "spare" | "requested";
+/** Stages you can pick by hand. "spare" (made ahead by the daily run, used by Make one) and "requested" (Make one with no spare left) are set by the app. */
 export const STAGES: Stage[] = ["idea", "script", "production", "ready", "scheduled", "live"];
 
 export type Account = {

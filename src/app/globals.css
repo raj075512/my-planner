@@ -468,3 +468,16 @@ pre, .clip, .ttl { overflow-wrap: anywhere; }
 .posted-sec h2 svg { color: var(--green); }
 .slot.posted { background: var(--green-soft); }
 .tick { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--green); color: #fff; flex: none; }
+
+/* Delete and Make one */
+.icon-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line, #e3e8e5); background: #fff; color: #5b6b63; cursor: pointer; flex: none; }
+.icon-btn:hover { color: #b42318; border-color: #f1c4bf; background: #fff5f4; }
+.icon-btn:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.icon-btn.busy { opacity: .6; }
+.make-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 14px; }
+.make-bar .grow { min-width: 240px; }
+.make-one { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.make-one small { max-width: 260px; }
+.row.wrap, .slot-b.wrap { flex-wrap: wrap; }
+.badge.s-spare { background: #f3efe2; color: #6b5a12; }
+.badge.s-requested { background: #eef0f3; color: #475467; }
