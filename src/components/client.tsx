@@ -170,15 +170,20 @@ export function RepliedToggle({ id, replied }: { id: string; replied: boolean })
   );
 }
 
-/** Reads the account's latest Instagram posts now and ticks the matching planner items Live. */
-export function CheckPosted({ accountId }: { accountId: string }) {
+/** Reads the accounts' latest Instagram posts now and ticks the matching planner items Posted. */
+export function CheckPosted({ accountId, accountIds }: { accountId?: string; accountIds?: string[] }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
+  const ids = accountIds ?? (accountId ? [accountId] : []);
   return (
     <span className="row">
       <button type="button" className="btn sm" disabled={pending} onClick={() => start(async () => {
-        const r = await checkPostedNow(accountId);
-        setMsg("skipped" in r && r.skipped ? r.skipped : r.ticked ? `Ticked ${r.ticked} as posted` : "Nothing new posted");
+        let ticked = 0; const skipped: string[] = [];
+        for (const id of ids) {
+          const r = await checkPostedNow(id);
+          if ("skipped" in r && r.skipped) skipped.push(r.skipped); else ticked += r.ticked ?? 0;
+        }
+        setMsg(ticked ? `Ticked ${ticked} as posted` : skipped.length === ids.length && skipped.length ? skipped[0]! : "Nothing new posted");
       })}><IRefresh size={15} /> {pending ? "Checking…" : "Check Instagram now"}</button>
       {msg && <small className="muted">{msg}</small>}
     </span>
