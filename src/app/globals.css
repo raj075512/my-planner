@@ -533,3 +533,12 @@ pre, .clip, .ttl { overflow-wrap: anywhere; }
   .bmedia.v { max-height: 360px; }
   .bposted li { flex-wrap: wrap; }
 }
+/* Board: posted and passed slots */
+.bcard.posted { border-color: #a7e3b9; border-top-color: var(--green); background: var(--green-tint); }
+.bcard.posted .bmedia { opacity: 0.85; }
+.bcard.missed { background: #fafafa; border-style: dashed; border-top-style: solid; opacity: 0.8; }
+.bcard.missed .bempty { min-height: 60px; }
+.bposted-mark { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; font-weight: 700; color: var(--green-d); }
+.bposted-mark a { font-weight: 600; color: var(--green-d); text-decoration: underline; }
+.bmedia.small { aspect-ratio: 1; max-height: 160px; }
+.bmedia.small img { width: 100%; height: 100%; object-fit: cover; display: block; }
