@@ -9,16 +9,16 @@ export function useAct() {
   return { pending, run: (fn: () => Promise<unknown>) => start(async () => { await fn(); }) };
 }
 
-export function Copy({ text, label = "Copy caption" }: { text: string; label?: string }) {
+export function Copy({ text, label = "Copy caption", compact = false }: { text: string; label?: string; compact?: boolean }) {
   const [done, setDone] = useState(false);
   return (
-    <button type="button" className="btn" onClick={async () => {
+    <button type="button" className={compact ? "icon-btn" : "btn"} aria-label={compact ? label : undefined} title={compact ? (done ? "Copied" : label) : undefined} onClick={async () => {
       try { await navigator.clipboard.writeText(text); } catch {
         const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove();
       }
       setDone(true); setTimeout(() => setDone(false), 1600);
     }}>
-      {done ? <ICheck size={18} /> : <ICopy size={18} />} {done ? "Copied" : label}
+      {done ? <ICheck size={compact ? 15 : 18} /> : <ICopy size={compact ? 15 : 18} />}{compact ? null : <> {done ? "Copied" : label}</>}
     </button>
   );
 }
@@ -93,12 +93,12 @@ export function MakeOne({ accountId, type, spares, label }: { accountId: string;
 }
 
 /** Make new on a post: a new one takes this slot (straight away when a spare is ready), and this one is deleted. */
-export function ReplacePost({ id, what }: { id: string; what: string }) {
+export function ReplacePost({ id, what, compact = false }: { id: string; what: string; compact?: boolean }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <span className="make-one">
-      <button type="button" className="btn sm" disabled={pending} title={`Swap this ${what} for a new one`}
+      <button type="button" className={compact ? "icon-btn new" : "btn sm"} disabled={pending} title={`Make new: swap this ${what} for a new one`} aria-label={compact ? `Make a new ${what}` : undefined}
         onClick={() => {
           if (!confirm(`Make a new ${what} for this slot? This one is deleted with its files.`)) return;
           start(async () => {
@@ -108,7 +108,7 @@ export function ReplacePost({ id, what }: { id: string; what: string }) {
             } catch (e) { setMsg(e instanceof Error ? e.message : "Could not make a new one"); }
           });
         }}>
-        {pending ? <span className="spinner" aria-hidden /> : <ISpark size={15} />} Make new
+        {pending ? <span className="spinner" aria-hidden /> : <ISpark size={15} />}{compact ? null : " Make new"}
       </button>
       {msg && <small className="muted" role="status">{msg}</small>}
     </span>
