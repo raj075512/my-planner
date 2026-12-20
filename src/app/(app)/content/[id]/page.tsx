@@ -62,6 +62,7 @@ export default async function ContentPage({ params, searchParams }: { params: Pr
         <StageSelect id={it.id} stage={it.stage} />
         {it.stage !== "live" && <Move id={it.id} />}
         <Link className="btn" href={`/planner${qs(cur, {})}`}>Planner <IArrow size={16} /></Link>
+        <DeleteButton action={deleteItem.bind(null, it.id)} label={`Delete this ${TYPE_ONE[it.post_type].toLowerCase()}`} />
       </Head>
 
       <div className="content-grid">

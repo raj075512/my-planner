@@ -139,6 +139,7 @@ class Q implements PromiseLike<{ data: unknown; error: null }> {
   gte(k: string, v: string) { this.filters.push((r) => String(get(r, k)) >= v); return this; }
   lt(k: string, v: string) { this.filters.push((r) => String(get(r, k)) < v); return this; }
   in(k: string, vs: unknown[]) { this.filters.push((r) => vs.includes(get(r, k))); return this; }
+  overlaps(k: string, vs: unknown[]) { this.filters.push((r) => ((get(r, k) as unknown[]) ?? []).some((x) => vs.includes(x))); return this; }
   order(k: string, o?: { ascending?: boolean }) { this.sorts.push([k, o?.ascending !== false]); return this; }
   limit(n: number) { this.lim = n; return this; }
   single() { this.single_ = "one"; return this; }
@@ -192,6 +193,7 @@ export function demoClient() {
         createSignedUrls: async (paths: string[], _s: number, o?: { download?: boolean }) =>
           ({ data: paths.map((p) => ({ path: p, signedUrl: `/demo-media/${p}${o?.download ? "?download=1" : ""}` })), error: null }),
         remove: async () => ({ data: null, error: null }),
+        list: async () => ({ data: [], error: null }),
       }),
     },
   } as never;

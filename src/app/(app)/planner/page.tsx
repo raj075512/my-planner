@@ -5,7 +5,7 @@ import { signAll } from "@/lib/media";
 import { dayKey, fmtTime, istAlso, relDay, tzCity } from "@/lib/time";
 import { POST_TYPES, TYPE_ONE, type PostType } from "@/lib/types";
 import { Head, Thumb, TYPE_ICON } from "@/components/ui";
-import { CheckPosted, Copy, Move, Steps } from "@/components/client";
+import { CheckPosted, Copy, DeletePost, MakeOne, Move, Steps } from "@/components/client";
 import { ICheck, IPlus } from "@/components/icons";
 import { NoAccount } from "@/components/no-account";
 
@@ -32,6 +32,9 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
   const byDay = new Map<string, typeof plan>();
   for (const p of plan) byDay.set(p.day, [...(byDay.get(p.day) ?? []), p]);
   const firstOpen = plan.find((p) => p.item && p.item.stage !== "scheduled" && p.item.stage !== "live")?.item?.id;
+  // Make one: spares are made ahead by the daily run; requests wait for the next run.
+  const spares = Object.fromEntries(POST_TYPES.map((t) => [t, items.filter((i) => i.stage === "spare" && i.post_type === t).length])) as Record<PostType, number>;
+  const requested = items.filter((i) => i.stage === "requested" && (show === "all" || i.post_type === show));
   const perDay = POST_TYPES.map((t) => `${slots.filter((s) => s.post_type === t).length} ${TYPE_ONE[t].toLowerCase()}${slots.filter((s) => s.post_type === t).length === 1 ? "" : "s"}`).join(" · ");
 
   return (
@@ -46,6 +49,26 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
         <span className="grow" />
         {[7, 14, 30].map((d) => <Link key={d} className={`chip ${days === d ? "on" : ""}`} href={`/planner${qs(cur, { show: show === "all" ? null : show, days: d === 7 ? null : String(d) })}`}>{d} days</Link>)}
       </div>
+      <div className="make-bar card">
+        <div className="grow"><b>Make one</b> <small className="muted">A new post goes into the queue and fills the next empty slot. {POST_TYPES.map((t) => `${spares[t]} ${TYPE_ONE[t].toLowerCase()} ready`).join(" · ")}; with none ready, the next daily run (about 11:00 IST) makes it.</small></div>
+        <div className="row wrap">{POST_TYPES.map((t) => <MakeOne key={t} accountId={account.id} type={t} spares={spares[t]} />)}</div>
+      </div>
+      {requested.length > 0 && (
+        <section className="day">
+          <h2>Being made <small className="muted">{requested.length} asked for · the next daily run makes {requested.length === 1 ? "it" : "them"} and puts {requested.length === 1 ? "it" : "them"} in the queue</small></h2>
+          <ul className="slots">
+            {requested.map((it) => {
+              const Icon = TYPE_ICON[it.post_type];
+              return (
+                <li key={it.id} className={`slot open t-${it.post_type}`}>
+                  <div className="slot-t"><b>Asked {relDay(dayKey(new Date(it.created_at), tz), tz)} {fmtTime(new Date(it.created_at), tz)}</b><span className="type"><Icon size={14} /> {TYPE_ONE[it.post_type]}</span></div>
+                  <div className="slot-b"><p className="muted grow">{it.title}</p><DeletePost id={it.id} what={`${TYPE_ONE[it.post_type].toLowerCase()} request`} cancel /></div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <details className="howto card">
         <summary>How to post one (about a minute)</summary>
         <ol>
@@ -94,13 +117,13 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
                     <div className="slot-b">
                       <Link href={`/content/${it.id}${qs(cur, { type: it.post_type })}`}><Thumb type={it.post_type} url={urls[it.cover_path ?? ""] ?? urls[it.media_paths[0] ?? ""]} /></Link>
                       <div className="grow">
-                        <div className="row"><Link className="ttl grow" href={`/content/${it.id}${qs(cur, { type: it.post_type })}`}>{it.title}{it.id === firstOpen && <em> · do this next</em>}</Link>{it.stage !== "scheduled" && <Move id={it.id} />}</div>
+                        <div className="row"><Link className="ttl grow" href={`/content/${it.id}${qs(cur, { type: it.post_type })}`}>{it.title}{it.id === firstOpen && <em> · do this next</em>}</Link>{it.stage !== "scheduled" && <Move id={it.id} />}<DeletePost id={it.id} what={TYPE_ONE[it.post_type].toLowerCase()} /></div>
                         <Steps id={it.id} stage={it.stage} song={it.song_added} slotIso={p.when.toISOString()} />
                         {cap && <div className="row"><Copy text={cap.body} /></div>}
                       </div>
                     </div>
                   ) : (
-                    <div className="slot-b"><p className="muted">Empty slot.</p><Link className="btn sm" href={`/library${qs(cur, { new: "1", type: p.post_type })}`}><IPlus size={15} /> Add {TYPE_ONE[p.post_type].toLowerCase()}</Link></div>
+                    <div className="slot-b wrap"><p className="muted">Empty slot.</p><MakeOne accountId={account.id} type={p.post_type} spares={spares[p.post_type]} /><Link className="btn sm ghost" href={`/library${qs(cur, { new: "1", type: p.post_type })}`}><IPlus size={15} /> Add your own</Link></div>
                   )}
                 </li>
               );
