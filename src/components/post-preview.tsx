@@ -227,7 +227,7 @@ export function PublishPanel({ id, folder, username, kind, media, song, songStar
         <small className="muted">Instagram doesn&apos;t let apps add its library songs, so this posts the {kind === "video" ? "video" : "slides"} as they are{kind === "video" ? " (silent)" : ""}. To use this, you can also tap the picked song again to unpick it.</small>
         <label className="check"><input type="checkbox" checked={ai} disabled={busy} onChange={(e) => { setAi(e.target.checked); setAiLabel(id, e.target.checked); }} /> Label as AI-generated (Instagram&apos;s &ldquo;AI info&rdquo; tag)</label>
         <button type="button" className="btn" disabled={!ready || busy} onClick={go}>{busy && <span className="spinner" aria-hidden />}{busy ? "Posting…" : `Post to @${username} now (no song)`}</button>
-        {!ready && <small className="muted">Pick a caption and add the media first.</small>}
+        {!ready && <small className="muted">Write the caption and add the media first.</small>}
         {msg && <small className="muted">{msg}</small>}{err && <small className="err">{err}</small>}
       </div>
     );
@@ -240,7 +240,7 @@ export function PublishPanel({ id, folder, username, kind, media, song, songStar
       <button type="button" className="btn primary" disabled={!ready || busy} onClick={go}>
         {busy && <span className="spinner" aria-hidden />}{busy ? "Posting…" : `Post to @${username} now`}
       </button>
-      {!ready && <small className="muted">Pick a caption and add the media first.</small>}
+      {!ready && <small className="muted">Write the caption and add the media first.</small>}
       {msg && <small className="muted">{msg}</small>}
       {err && <small className="err">{err}</small>}
     </div>

@@ -136,32 +136,65 @@ export async function deletePost(id: string) {
  * "Make one": puts a new post of this type in the queue. The daily run keeps one spare per account and type,
  * so this is instant while a spare is there; otherwise it leaves a request that the next daily run makes first.
  */
+
+
+/** No spare left: save a request that the next daily run makes first. */
+async function askForOne(supabase: Sb, accountId: string, postType: PostType, pos: number) {
+  const { data: acc } = await supabase.from("accounts").select("username, language").eq("id", accountId).single();
+  const title = `${accountLabel(acc?.username ?? "", acc?.language ?? "en")} ${TYPE_ONE[postType].toLowerCase()} · being made`;
+  const { error } = await supabase.from("content_items").insert({
+    account_id: accountId, post_type: postType, stage: "requested", title, queue_position: pos,
+    notes: `[make-request ${new Date().toISOString()}] Asked for with Make new. The next daily run makes it and puts it in the queue.`,
+  });
+  if (error) throw new Error(error.message);
+  return title;
+}
+
+async function takeSpare(supabase: Sb, accountId: string, postType: PostType, pos: number) {
+  const { data: spare } = await supabase.from("content_items").select("id, title").eq("account_id", accountId)
+    .eq("post_type", postType).eq("stage", "spare").order("created_at").limit(1).maybeSingle();
+  if (!spare) return null;
+  const { error } = await supabase.from("content_items").update({ stage: "ready", queue_position: pos }).eq("id", spare.id).eq("stage", "spare");
+  if (error) throw new Error(error.message);
+  return spare.title as string;
+}
+
 export async function makeOne(accountId: string, postType: PostType): Promise<{ made: "spare" | "requested"; title: string }> {
   if (!POST_TYPES.includes(postType)) throw new Error("bad type");
   const { supabase } = await requireOwner();
   const { data: last } = await supabase.from("content_items").select("queue_position").eq("account_id", accountId)
     .eq("post_type", postType).order("queue_position", { ascending: false }).limit(1).maybeSingle();
   const pos = (last?.queue_position ?? 0) + 1;
-  const { data: spare } = await supabase.from("content_items").select("id, title").eq("account_id", accountId)
-    .eq("post_type", postType).eq("stage", "spare").order("created_at").limit(1).maybeSingle();
-  if (spare) {
-    const { error } = await supabase.from("content_items").update({ stage: "ready", queue_position: pos }).eq("id", spare.id).eq("stage", "spare");
-    if (error) throw new Error(error.message);
-    done();
-    return { made: "spare", title: spare.title as string };
-  }
-  const { data: acc } = await supabase.from("accounts").select("username, language").eq("id", accountId).single();
-  const title = `${accountLabel(acc?.username ?? "", acc?.language ?? "en")} ${TYPE_ONE[postType].toLowerCase()} · being made`;
-  const { error } = await supabase.from("content_items").insert({
-    account_id: accountId, post_type: postType, stage: "requested", title, queue_position: pos,
-    notes: `[make-request ${new Date().toISOString()}] Asked for with Make one. The next daily run makes it and puts it in the queue.`,
-  });
-  if (error) throw new Error(error.message);
+  const spare = await takeSpare(supabase, accountId, postType, pos);
+  const title = spare ?? await askForOne(supabase, accountId, postType, pos);
   done();
-  return { made: "requested", title };
+  return { made: spare ? "spare" : "requested", title };
 }
 
-/** Swap queue position with the neighbour (same account and type). */
+/** Make new on a post: a new one takes its place in the same slot, and this one is deleted with its files. */
+export async function replacePost(id: string): Promise<{ made: "spare" | "requested"; title: string }> {
+  const { supabase } = await requireOwner();
+  const { data: it } = await supabase.from("content_items").select("account_id, post_type, queue_position").eq("id", id).maybeSingle();
+  if (!it) throw new Error("That post is already gone. Reload the page.");
+  const spare = await takeSpare(supabase, it.account_id, it.post_type as PostType, it.queue_position);
+  await removePost(supabase, id);
+  const title = spare ?? await askForOne(supabase, it.account_id, it.post_type as PostType, it.queue_position);
+  done();
+  return { made: spare ? "spare" : "requested", title };
+}
+
+/** The post's one caption (the selected one, else number 1). */
+export async function saveCaption(id: string, body: string) {
+  const { supabase } = await requireOwner();
+  const { data: it } = await supabase.from("content_items").select("selected_caption").eq("id", id).single();
+  const idx = it?.selected_caption ?? 1;
+  const text = body.trim().slice(0, 2200);
+  if (text) await supabase.from("content_options").upsert({ content_id: id, kind: "caption", idx, body: text }, { onConflict: "content_id,kind,idx" });
+  else await supabase.from("content_options").delete().eq("content_id", id).eq("kind", "caption").eq("idx", idx);
+  await supabase.from("content_items").update({ selected_caption: text ? idx : null }).eq("id", id);
+  done();
+}
+
 export async function moveItem(id: string, dir: -1 | 1) {
   const { supabase } = await requireOwner();
   const { data: it } = await supabase.from("content_items").select("*").eq("id", id).single();

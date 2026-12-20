@@ -2,6 +2,7 @@ import "server-only";
 import { requireOwner } from "./auth";
 import type { Account, Item, Option, PostType, Slot } from "./types";
 import { POST_TYPES } from "./types";
+import { planSlots } from "./schedule";
 
 export type Search = { [k: string]: string | string[] | undefined };
 export const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -25,6 +26,13 @@ export async function loadPlan(supabase: Awaited<ReturnType<typeof base>>["supab
     supabase.from("content_items").select("*").eq("account_id", accountId).order("queue_position"),
   ]);
   return { slots: (slots ?? []) as Slot[], items: (items ?? []) as Item[] };
+}
+
+/** This post's planned slot (the next 30 days), or null when it isn't in one. */
+export async function slotOf(supabase: Awaited<ReturnType<typeof base>>["supabase"], it: Item, tz: string) {
+  const { slots, items } = await loadPlan(supabase, it.account_id);
+  return planSlots(slots.filter((s) => s.post_type === it.post_type), items.filter((x) => x.post_type === it.post_type), 30, new Date(), tz)
+    .find((p) => p.item?.id === it.id) ?? null;
 }
 
 export async function loadOptions(supabase: Awaited<ReturnType<typeof base>>["supabase"], ids: string[]) {

@@ -192,6 +192,13 @@ export function demoClient() {
       from: () => ({
         createSignedUrls: async (paths: string[], _s: number, o?: { download?: boolean }) =>
           ({ data: paths.map((p) => ({ path: p, signedUrl: `/demo-media/${p}${o?.download ? "?download=1" : ""}` })), error: null }),
+        createSignedUrl: async (p: string, _s: number, o?: { download?: string | boolean }) =>
+          ({ data: { signedUrl: `/demo-media/${p}${o?.download ? `?download=${encodeURIComponent(String(o.download))}` : ""}` }, error: null }),
+        download: async (p: string) => {
+          const file = path.resolve(DEMO_MEDIA_DIR, p);
+          if (!file.startsWith(DEMO_MEDIA_DIR + path.sep) || !fs.existsSync(file)) return { data: null, error: { message: "not found" } };
+          return { data: new Blob([fs.readFileSync(file)]), error: null };
+        },
         remove: async () => ({ data: null, error: null }),
         list: async () => ({ data: [], error: null }),
       }),
