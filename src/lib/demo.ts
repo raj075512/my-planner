@@ -46,10 +46,10 @@ function parseSeed() {
 
 // Same six accounts as the real database (migration "language_accounts").
 const LANG_ACCOUNTS: [string, string, string][] = [
-  ["pocketcalorie.uk", "en", "Europe/London"], ["pocketcalorie.es", "es", "Europe/Madrid"], ["pocketcalorie.fr", "fr", "Europe/Paris"],
-  ["pocketcalorie.de", "de", "Europe/Berlin"], ["pocketcalorie.jp", "ja", "Asia/Tokyo"], ["pocketcalorie.br", "pt", "America/Sao_Paulo"],
+  ["pocketcalorie.uk", "en", "Asia/Kolkata"], ["pocketcalorie.es", "es", "Asia/Kolkata"], ["pocketcalorie.fr", "fr", "Asia/Kolkata"],
+  ["pocketcalorie.de", "de", "Asia/Kolkata"], ["pocketcalorie.jp", "ja", "Asia/Kolkata"], ["pocketcalorie.br", "pt", "Asia/Kolkata"],
 ];
-const DEFAULT_SLOTS = [["reel", "07:00:00"], ["reel", "15:00:00"], ["reel", "23:00:00"], ["carousel", "11:00:00"], ["carousel", "19:00:00"], ["slideshow", "13:00:00"], ["slideshow", "21:00:00"]];
+const DEFAULT_SLOTS = [["reel", "00:00:00"], ["reel", "06:00:00"], ["reel", "12:00:00"], ["reel", "18:00:00"], ["carousel", "11:00:00"], ["carousel", "19:00:00"], ["slideshow", "13:00:00"], ["slideshow", "21:00:00"]];
 
 function seed(): Store {
   const acc = uuid();
@@ -94,12 +94,12 @@ function seed(): Store {
   const sampleCaps = ["log dinner without typing a thing", "no food scale needed", "eating out and still tracking", "things nobody tells you about calories", "11pm and you can't remember lunch", "protein basics in one photo", "what 500 calories looks like"];
   for (let d = 27; d >= 1; d--) {
     s.account_insights!.push({ account_id: acc, day: ist(d, 12).toISOString().slice(0, 10), reach: Math.round(900 + d * -20 + rnd() * 900 + (27 - d) * 70), follower_count: 120 + (27 - d) * 3 });
-    for (const [t, hours] of [["reel", [7, 15, 23]], ["carousel", [11, 19]], ["slideshow", [13, 21]]] as const) {
+    for (const [t, hours] of [["reel", [0, 6, 12, 18]], ["carousel", [11, 19]], ["slideshow", [13, 21]]] as const) {
       for (const h of hours) {
         if (rnd() < 0.35) continue;
         const when = ist(d, h); if (when.getTime() > now) continue;
         const id = `demo_${t}_${d}_${h}`;
-        const reach = Math.round((t === "reel" ? 1400 : 600) * (0.4 + rnd() * 1.6) * (h === 15 ? 1.4 : 1));
+        const reach = Math.round((t === "reel" ? 1400 : 600) * (0.4 + rnd() * 1.6) * (h === 12 ? 1.4 : 1));
         s.ig_media!.push({ id, account_id: acc, post_type: t, media_type: t === "carousel" ? "CAROUSEL_ALBUM" : "VIDEO", caption: `${sampleCaps[Math.floor(rnd() * sampleCaps.length)]} (sample)`,
           permalink: null, thumbnail_url: null, posted_at: when.toISOString(), content_id: null });
         s.media_insights!.push({ media_id: id, day: ist(0, 12).toISOString().slice(0, 10), reach, views: Math.round(reach * (1.3 + rnd())), likes: Math.round(reach * (0.03 + rnd() * 0.05)),

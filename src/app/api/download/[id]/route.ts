@@ -12,6 +12,7 @@ export const maxDuration = 26;
  * One-click download, named time-date-name-type-language (India time of the post's slot).
  * A video or a single slide: a redirect to a short-lived signed link that saves under that name.
  * A carousel: one ZIP with every slide, in order. ?slide=N saves just that slide.
+ * ?caption=1 saves the post's caption as a .txt file with the same name.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -20,12 +21,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!data) return new Response("Not found", { status: 404 });
   const it = data as Item;
   const media = (it.media_paths ?? []).filter(Boolean);
-  if (!media.length) return new Response("This post has no media yet", { status: 404 });
+  const wantCaption = new URL(req.url).searchParams.get("caption") === "1";
+  if (!media.length && !wantCaption) return new Response("This post has no media yet", { status: 404 });
   const { data: acc } = await supabase.from("accounts").select("username, language, timezone").eq("id", it.account_id).single();
   const slot = await slotOf(supabase, it, acc?.timezone ?? "Asia/Kolkata");
   const when = slot?.when ?? new Date(it.scheduled_for ?? it.posted_at ?? Date.now());
   const ext = (p: string) => (p.split(".").pop() || "jpg").toLowerCase();
   const name = (p: string, slide?: number) => fileName({ when, title: it.title, type: it.post_type, username: acc?.username ?? "", lang: acc?.language ?? "en", ext: ext(p), slide });
+
+  if (wantCaption) {
+    const { data: caps } = await supabase.from("content_options").select("idx, body").eq("content_id", it.id).eq("kind", "caption").order("idx");
+    const body = ((caps ?? []).find((c) => c.idx === (it.selected_caption ?? 1)) ?? (caps ?? [])[0])?.body?.trim();
+    if (!body) return new Response("This post has no caption yet", { status: 404 });
+    const capName = name("x.txt").replace(/\.txt$/, "_caption.txt");
+    return new Response(body + "\n", {
+      headers: { "content-type": "text/plain; charset=utf-8", "content-disposition": `attachment; filename="${capName}"`, "cache-control": "private, no-store" },
+    });
+  }
 
   const n = Number(new URL(req.url).searchParams.get("slide")) || 0;
   if (n < 0 || n > media.length) return new Response("No such slide", { status: 404 });

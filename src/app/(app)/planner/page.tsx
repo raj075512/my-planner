@@ -21,19 +21,19 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
   const { supabase, accounts, type, lang } = await base(sp);
   const shown = accounts.filter((a) => a.active && (!lang || a.language === lang));
   if (!shown.length) return <NoAccount />;
-  const days = ({ "2": 2, "7": 7 } as Record<string, number>)[one(sp.days) ?? ""] ?? 1;
+  const days = ({ "1": 1, "7": 7 } as Record<string, number>)[one(sp.days) ?? ""] ?? 2; // default: today + tomorrow
   const label = (a: Account) => accountLabel(a.username, a.language);
   const b = await loadBoard(supabase, shown, type, days);
   const what = TYPE_ONE[type].toLowerCase();
   const cur = { type, lang };
-  const dq = days === 1 ? null : String(days);
+  const dq = days === 2 ? null : String(days);
   const n = { posted: b.cards.filter((c) => c.state === "posted").length, ready: b.cards.filter((c) => c.state === "queued").length,
     empty: b.cards.filter((c) => c.state === "empty").length, missed: b.cards.filter((c) => c.state === "missed").length };
   const accName = new Map(shown.map((a) => [a.id, a]));
 
   return (
     <div className="page">
-      <Head title="Planner" sub={`${TYPE_LABEL[type]} for ${lang ? label(shown[0]!) : `all ${shown.length} languages`}, every posting time, in India time (each country's own time underneath).`}>
+      <Head title="Planner" sub={`${TYPE_LABEL[type]} for ${lang ? label(shown[0]!) : `all ${shown.length} languages`}, one column per posting time, in India time (IST).`}>
         <Link className="btn" href={`/library${qs({ type, lang }, { new: "1" })}`}><IPlus size={17} /> Add your own</Link>
       </Head>
       <TypeTabs type={type} href={(t) => `/planner${qs(cur, { type: t, days: dq })}`} />
@@ -43,10 +43,10 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
           <Link key={a.id} className={`chip ${lang === a.language ? "on" : ""}`} href={`/planner${qs({ type, lang: a.language }, { days: dq })}`}>{label(a)}</Link>
         ))}
         <span className="grow" />
-        {([1, 2, 7] as const).map((d) => <Link key={d} className={`chip ${days === d ? "on" : ""}`} href={`/planner${qs(cur, { days: d === 1 ? null : String(d) })}`}>{d === 1 ? "Today" : `${d} days`}</Link>)}
+        {([2, 1, 7] as const).map((d) => <Link key={d} className={`chip ${days === d ? "on" : ""}`} href={`/planner${qs(cur, { days: d === 2 ? null : String(d) })}`}>{d === 2 ? "Today + tomorrow" : d === 1 ? "Today only" : "7 days"}</Link>)}
       </div>
       <div className="row wrap board-sum">
-        <span className="grow"><b>{b.cards.length}</b> {what} slots{days === 1 ? " today" : ""}: <b>{n.posted}</b> posted ✓ · <b>{n.ready}</b> ready · <b>{n.empty}</b> empty{n.missed ? <> · <b>{n.missed}</b> not posted</> : null}</span>
+        <span className="grow"><b>{b.cards.length}</b> {what} slots{days === 1 ? " today" : days === 2 ? " today + tomorrow" : ""}: <b>{n.posted}</b> posted ✓ · <b>{n.ready}</b> ready · <b>{n.empty}</b> empty{n.missed ? <> · <b>{n.missed}</b> not posted</> : null}</span>
         <CheckPosted accountIds={shown.map((a) => a.id)} />
       </div>
 
