@@ -33,7 +33,7 @@ export default async function Planner({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="page">
-      <Head title="Planner" sub={`${TYPE_LABEL[type]} for ${lang ? label(shown[0]!) : `all ${shown.length} languages`}, one column per posting time, in India time (IST).`}>
+      <Head title="Planner" sub={`${TYPE_LABEL[type]} for ${lang ? label(shown[0]!) : `all ${shown.length} languages`}, one column per posting time, in India time (IST). Daily per language: 1 reel (6 PM), 2 carousels (11 AM, 7 PM), 2 slideshows (1 PM, 9 PM). Posts not posted are removed 24 h after their time.`}>
         <Link className="btn" href={`/library${qs({ type, lang }, { new: "1" })}`}><IPlus size={17} /> Add your own</Link>
       </Head>
       <TypeTabs type={type} href={(t) => `/planner${qs(cur, { type: t, days: dq })}`} />
