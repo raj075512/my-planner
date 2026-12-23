@@ -49,7 +49,7 @@ const LANG_ACCOUNTS: [string, string, string][] = [
   ["pocketcalorie.uk", "en", "Asia/Kolkata"], ["pocketcalorie.es", "es", "Asia/Kolkata"], ["pocketcalorie.fr", "fr", "Asia/Kolkata"],
   ["pocketcalorie.de", "de", "Asia/Kolkata"], ["pocketcalorie.jp", "ja", "Asia/Kolkata"], ["pocketcalorie.br", "pt", "Asia/Kolkata"],
 ];
-const DEFAULT_SLOTS = [["reel", "00:00:00"], ["reel", "06:00:00"], ["reel", "12:00:00"], ["reel", "18:00:00"], ["carousel", "11:00:00"], ["carousel", "19:00:00"], ["slideshow", "13:00:00"], ["slideshow", "21:00:00"]];
+const DEFAULT_SLOTS = [["reel", "18:00:00"], ["carousel", "11:00:00"], ["carousel", "19:00:00"], ["slideshow", "13:00:00"], ["slideshow", "21:00:00"]];
 
 function seed(): Store {
   const acc = uuid();
